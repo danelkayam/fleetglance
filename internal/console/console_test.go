@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 func testFleetWithShips(count int) *config.Fleet {
@@ -76,6 +76,16 @@ func TestConsoleStartStops(t *testing.T) {
 		}
 	case <-time.After(time.Second):
 		t.Fatal("start did not stop")
+	}
+}
+
+func TestStopBeforeStart(t *testing.T) {
+	c := NewConsole(testFleetWithShips(1))
+	if err := c.Stop(); err != nil {
+		t.Fatalf("stop: %v", err)
+	}
+	if err := c.Start(); err == nil {
+		t.Fatal("stopped console must be single-use")
 	}
 }
 

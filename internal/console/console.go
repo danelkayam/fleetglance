@@ -1,13 +1,14 @@
 package console
 
 import (
+	"errors"
 	"sync"
 
 	"fleetglance/internal/console/config"
 	"fleetglance/internal/console/engine"
 	"fleetglance/internal/console/ui"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/rs/zerolog/log"
 )
 
@@ -17,6 +18,9 @@ type Console struct {
 	program        *tea.Program
 	programOptions []tea.ProgramOption
 
+	mu       sync.Mutex
+	stopped  bool
+	done     chan struct{}
 	stopOnce sync.Once
 }
 
@@ -29,7 +33,6 @@ func NewConsole(fleet *config.Fleet) *Console {
 		fleet:  fleet,
 		engine: engine.New(fleet),
 		programOptions: []tea.ProgramOption{
-			tea.WithAltScreen(),
 			tea.WithoutSignalHandler(),
 		},
 	}
@@ -40,26 +43,28 @@ func NewConsole(fleet *config.Fleet) *Console {
 func (c *Console) Start() error {
 	log.Info().Msg("Starting console...")
 
+	c.mu.Lock()
+	if c.stopped {
+		c.mu.Unlock()
+		return errors.New("console already stopped")
+	}
 	events, err := c.engine.Start()
 	if err != nil {
+		c.mu.Unlock()
 		log.Error().Err(err).Msg("Failed to start engine")
 		return err
 	}
 
 	model := ui.NewModel(c.fleet)
 	c.program = tea.NewProgram(model, c.programOptions...)
-	runErr := make(chan error, 1)
-
-	go func() {
-		_, err := c.program.Run()
-		runErr <- err
-	}()
+	c.done = make(chan struct{})
+	defer close(c.done)
+	c.mu.Unlock()
 
 	go forwardEvents(c.program, events)
-
 	log.Info().Msg("Starting console... DONE")
 
-	err = <-runErr
+	_, err = c.program.Run()
 
 	return err
 }
@@ -71,12 +76,21 @@ func (c *Console) Stop() error {
 	c.stopOnce.Do(func() {
 		log.Info().Msg("Stopping console...")
 
+		c.mu.Lock()
+		c.stopped = true
+		program, done := c.program, c.done
+		c.mu.Unlock()
+
 		err = c.engine.Stop()
 		if err != nil {
 			log.Warn().Err(err).Msg("Failed to stop engine")
 		}
 
-		c.program.Quit()
+		if program != nil {
+			// Send also delivers a quit requested while Run is starting.
+			program.Send(tea.Quit())
+			<-done // Run restores the terminal before it returns.
+		}
 
 		log.Info().Msg("Stopping console... DONE")
 	})

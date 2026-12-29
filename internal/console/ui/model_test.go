@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 )
 
 func TestNewModelIncludesConfiguredShipsSorted(t *testing.T) {
@@ -115,7 +115,7 @@ func TestNilTelemetrySectionsRenderWithoutPanic(t *testing.T) {
 		Telemetry: &protocol.Telemetry{},
 	}))
 
-	view := model.View()
+	view := model.View().Content
 	if !strings.Contains(view, "--") {
 		t.Fatalf("view should include missing metric placeholders; got %q", view)
 	}
@@ -127,7 +127,7 @@ func TestNilTelemetrySectionsRenderWithoutPanic(t *testing.T) {
 func TestPendingShipsRenderPendingStatus(t *testing.T) {
 	model := newTestModel()
 
-	view := model.View()
+	view := model.View().Content
 	if !strings.Contains(view, "PENDING") {
 		t.Fatalf("view should include pending status; got %q", view)
 	}
@@ -141,7 +141,7 @@ func TestViewDoesNotExceedModelWidth(t *testing.T) {
 	model.width = 80
 	model.height = 24
 
-	view := model.View()
+	view := model.View().Content
 	for line := range strings.SplitSeq(view, "\n") {
 		if width := lipgloss.Width(line); width > model.width {
 			t.Fatalf("line width = %d, want <= %d: %q", width, model.width, line)
@@ -158,7 +158,7 @@ func TestViewDoesNotExceedNarrowModelWidth(t *testing.T) {
 	model.width = 8
 	model.height = 12
 
-	view := model.View()
+	view := model.View().Content
 	for line := range strings.SplitSeq(view, "\n") {
 		if width := lipgloss.Width(line); width > model.width {
 			t.Fatalf("line width = %d, want <= %d: %q", width, model.width, line)
@@ -171,7 +171,7 @@ func TestEightShipViewFitsExternalTerminal(t *testing.T) {
 	model.width = 132
 	model.height = 36
 
-	view := model.View()
+	view := model.View().Content
 	if height := lipgloss.Height(view); height > model.height {
 		t.Fatalf("view height = %d, want <= %d", height, model.height)
 	}
@@ -180,6 +180,45 @@ func TestEightShipViewFitsExternalTerminal(t *testing.T) {
 		if width := lipgloss.Width(line); width > model.width {
 			t.Fatalf("line width = %d, want <= %d: %q", width, model.width, line)
 		}
+	}
+}
+
+func TestQuitShortcuts(t *testing.T) {
+	model := newTestModel()
+	for _, tc := range []struct {
+		name string
+		msg  tea.Msg
+		quit bool
+	}{
+		{"q", tea.KeyPressMsg{Code: 'q', Text: "q"}, true},
+		{"escape", tea.KeyPressMsg{Code: tea.KeyEscape}, true},
+		{"ctrl+c", tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}, true},
+		{"other key", tea.KeyPressMsg{Code: 'x', Text: "x"}, false},
+		{"key release", tea.KeyReleaseMsg{Code: 'q', Text: "q"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, cmd := model.Update(tc.msg)
+			if cmd == nil {
+				if tc.quit {
+					t.Fatal("missing quit command")
+				}
+				return
+			}
+			if _, ok := cmd().(tea.QuitMsg); ok != tc.quit {
+				t.Fatalf("quit = %v, want %v", ok, tc.quit)
+			}
+		})
+	}
+}
+
+func TestViewUsesAlternateScreenAfterResize(t *testing.T) {
+	model := updateModel(t, newTestModel(), tea.WindowSizeMsg{Width: 60, Height: 20})
+	view := model.View()
+	if !view.AltScreen {
+		t.Fatal("view should use alternate screen")
+	}
+	if w, h := lipgloss.Size(view.Content); w != 60 || h != 20 {
+		t.Fatalf("size = %dx%d, want 60x20", w, h)
 	}
 }
 

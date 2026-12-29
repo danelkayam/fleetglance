@@ -3,7 +3,7 @@ package components
 import (
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 )
 
 const (
@@ -34,8 +34,8 @@ func (p Pane) Render() string {
 	}
 
 	return PanelStyle.
-		Width(max(p.Width-2, 1)).
-		Height(max(p.Height-2, 1)).
+		Width(p.Width).
+		Height(p.Height).
 		MaxHeight(max(p.Height, 1)).
 		Padding(paddingY, panePaddingX).
 		BorderForeground(lipgloss.Color(accent)).

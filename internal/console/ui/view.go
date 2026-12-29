@@ -1,9 +1,15 @@
 package ui
 
-import "fleetglance/internal/console/ui/components"
+import (
+	"fleetglance/internal/console/ui/components"
 
-func (m Model) View() string {
-	return components.Render(m.componentModel())
+	tea "charm.land/bubbletea/v2"
+)
+
+func (m Model) View() tea.View {
+	view := tea.NewView(components.Render(m.componentModel()))
+	view.AltScreen = true
+	return view
 }
 
 func (m Model) componentModel() components.Model {

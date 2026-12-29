@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 )
 
 func TestConstrainedCompactPaneShowsAllSummaryRows(t *testing.T) {
@@ -25,6 +25,10 @@ func TestConstrainedCompactPaneShowsAllSummaryRows(t *testing.T) {
 		Height:  9,
 		Compact: true,
 	}.Render()
+
+	if w, h := lipgloss.Size(pane); w != 27 || h != 9 {
+		t.Fatalf("outer size = %dx%d, want 27x9", w, h)
+	}
 
 	for _, want := range []string{"STATUS", "CPU", "RAM", "DISK", "UPTIME", "CONT"} {
 		if !strings.Contains(pane, want) {

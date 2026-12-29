@@ -1,10 +1,6 @@
-FROM --platform=$BUILDPLATFORM golang:1.26.2 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25 AS builder
 
-ARG TARGETOS
-ARG TARGETARCH
-ARG VERSION=dev
-ARG COMMIT=unknown
-ARG BUILT_AT=unknown
+RUN apk add --no-cache make git
 
 WORKDIR /build
 
@@ -12,6 +8,13 @@ COPY go.mod go.sum Makefile ./
 RUN make mod-download
 
 COPY . .
+
+ARG TARGETOS
+ARG TARGETARCH
+ARG VERSION=dev
+ARG COMMIT=unknown
+ARG BUILT_AT=unknown
+
 RUN make build-agent \
     GOOS="${TARGETOS}" \
     GOARCH="${TARGETARCH}" \
@@ -20,7 +23,7 @@ RUN make build-agent \
     BUILT_AT="${BUILT_AT}"
 
 
-FROM alpine:3.23
+FROM alpine:3.25
 
 WORKDIR /app
 

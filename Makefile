@@ -36,7 +36,7 @@ DOCKER_REPO ?= danelkayam
 AGENT_IMAGE := $(DOCKER_REPO)/$(APP_NAME)-agent
 
 .PHONY: \
-	help build build-release clean test lint format update  \
+	help build build-release clean check test lint vulncheck format update  \
 	build-deps clean-deps mod-download mod-tidy \
 	tools-install tools-clean archive \
 	build-agent build-console \
@@ -51,6 +51,7 @@ help:
 	@echo "  make build-console           - Build the local/dev console binary"
 	@echo "  make build-release           - Build and package linux/amd64 and linux/arm64 release binaries"
 	@echo "  make clean                   - Clean build artifacts"
+	@echo "  make check                   - Run checks - lint, vulncheck, test"
 	@echo "  make test                    - Run tests with coverage"
 	@echo "  make lint                    - Run linting"
 	@echo "  make format                  - Run code formatting"
@@ -121,16 +122,21 @@ clean:
 	@echo "Cleaning $(APP_NAME) build artifacts..."
 	@rm -rf $(BIN_DIR)/* $(DIST_DIR)/* $(COVERAGE_PROFILE)
 
+check: lint vulncheck test
+
 test:
 	@echo "Running tests..."
 	go test -v ./... -cover -coverprofile=$(COVERAGE_PROFILE)
 
-lint: $(BIN_TOOLS_DIR)/golangci-lint \
-	  $(BIN_TOOLS_DIR)/modernize
+lint: $(BIN_TOOLS_DIR)/golangci-lint
 	@echo "Running linting..."
 	@go vet ./...
 	@$(BIN_TOOLS_DIR)/golangci-lint run ./...
-	@$(BIN_TOOLS_DIR)/modernize ./...
+	@go fix -diff ./...
+
+vulncheck: $(BIN_TOOLS_DIR)/govulncheck
+	@echo "Checking for vulnerabilities..."
+	@$(BIN_TOOLS_DIR)/govulncheck ./...
 
 format: $(BIN_TOOLS_DIR)/goimports
 	@echo "Running code formatting..."
@@ -150,7 +156,10 @@ mod-tidy:
 	@echo "Tidying go module dependencies..."
 	@go mod tidy
 
-tools-install:
+tools-install: \
+	$(BIN_TOOLS_DIR)/golangci-lint \
+	$(BIN_TOOLS_DIR)/govulncheck \
+	$(BIN_TOOLS_DIR)/goimports
 	@echo "Installing development tools..."
 
 tools-clean:
@@ -192,12 +201,12 @@ $(BIN_TOOLS_DIR):
 
 $(BIN_TOOLS_DIR)/golangci-lint: | $(BIN_TOOLS_DIR)
 	@echo "Installing golangci-lint..."
-	@env GOBIN=$(BIN_TOOLS_DIR) go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
-
-$(BIN_TOOLS_DIR)/modernize: | $(BIN_TOOLS_DIR)
-	@echo "Installing modernize..."
-	@env GOBIN=$(BIN_TOOLS_DIR) go install golang.org/x/tools/gopls/internal/analysis/modernize/cmd/modernize@latest
+	@env GOBIN=$(BIN_TOOLS_DIR) go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 
 $(BIN_TOOLS_DIR)/goimports: | $(BIN_TOOLS_DIR)
 	@echo "Installing goimports..."
 	@env GOBIN=$(BIN_TOOLS_DIR) go install golang.org/x/tools/cmd/goimports@latest
+
+$(BIN_TOOLS_DIR)/govulncheck: | $(BIN_TOOLS_DIR)
+	@echo "Installing govulncheck..."
+	@env GOBIN=$(BIN_TOOLS_DIR) go install golang.org/x/vuln/cmd/govulncheck@latest

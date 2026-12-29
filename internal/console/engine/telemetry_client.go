@@ -39,7 +39,9 @@ func (c *Client) Get(ctx context.Context, shipUrl string) (*protocol.Telemetry, 
 	if err != nil {
 		return nil, fmt.Errorf("get telemetry: %w", err)
 	}
-	defer res.Body.Close()
+	defer func() {
+		_ = res.Body.Close()
+	}()
 
 	if res.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("get telemetry: unexpected status %d", res.StatusCode)

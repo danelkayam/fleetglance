@@ -84,26 +84,28 @@ func startAgent(params *Params) error {
 		errChan <- a.Start()
 	}()
 
-	var runErr error
+	return waitForAgent(a, errChan, termChan)
+}
+
+func waitForAgent(a *agent.Agent, result <-chan error, signals <-chan os.Signal) error {
+	var runErr, stopErr error
 	select {
-	case sig := <-termChan:
+	case sig := <-signals:
 		log.Info().Str("signal", sig.String()).Msg("Received shutdown signal")
-	case err := <-errChan:
-		if err != nil {
-			log.Error().Err(err).Msg("Agent stopped with error")
-			runErr = fmt.Errorf("start agent: %w", err)
-		}
+		stopErr = a.Stop()
+		// A bind failure can race with the signal.
+		runErr = <-result
+	case runErr = <-result:
+		stopErr = a.Stop()
 	}
 
-	log.Info().Msg("Shutting down fleetglance agent...")
-
-	if err := a.Stop(); err != nil {
-		log.Error().Err(err).Msg("Failed stopping fleetglance agent")
-		stopErr := fmt.Errorf("stop agent: %w", err)
-		if runErr != nil {
-			return errors.Join(runErr, stopErr)
-		}
-		return stopErr
+	if runErr != nil {
+		log.Error().Err(runErr).Msg("Agent stopped with error")
+		runErr = fmt.Errorf("start agent: %w", runErr)
+	}
+	if stopErr != nil {
+		log.Error().Err(stopErr).Msg("Failed stopping fleetglance agent")
+		return errors.Join(runErr, fmt.Errorf("stop agent: %w", stopErr))
 	}
 
 	log.Info().Msg("Shutting down fleetglance agent... DONE")

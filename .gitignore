@@ -37,3 +37,4 @@ dist/
 .env
 fleetglance*.tar.gz
 fleet*.yaml
+/review-*.md

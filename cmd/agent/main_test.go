@@ -4,10 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fleetglance/internal/agent"
 	"fleetglance/internal/version"
+	"net"
 	"os"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
 
 func TestLoadParamsUsesDefaultsWithoutDotEnv(t *testing.T) {
@@ -180,6 +184,66 @@ func TestCommandReturnsRuntimeError(t *testing.T) {
 	err := cmd.Run(context.Background(), []string{"fleetglance-agent"})
 	if !errors.Is(err, runErr) {
 		t.Fatalf("expected runtime error %v, got %v", runErr, err)
+	}
+}
+
+func TestStartAgentReturnsBindFailure(t *testing.T) {
+	occupied, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := occupied.Close(); err != nil {
+			t.Errorf("close occupied listener: %v", err)
+		}
+	})
+
+	port := occupied.Addr().(*net.TCPAddr).Port
+	done := make(chan error, 1)
+	go func() {
+		done <- startAgent(&Params{Port: port, LogFormat: "json"})
+	}()
+
+	select {
+	case err := <-done:
+		if !errors.Is(err, syscall.EADDRINUSE) {
+			t.Fatalf("start agent: %v, want address already in use", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("agent did not return after bind failure")
+	}
+}
+
+func TestWaitForAgentCollectsStartResultAfterSignal(t *testing.T) {
+	a := agent.NewAgent(agent.Params{})
+	signals := make(chan os.Signal)
+	result := make(chan error)
+	done := make(chan error, 1)
+	go func() {
+		done <- waitForAgent(a, result, signals)
+	}()
+
+	// Deliver the signal before making the startup result available.
+	select {
+	case signals <- syscall.SIGTERM:
+	case <-time.After(3 * time.Second):
+		t.Fatal("agent did not receive signal")
+	}
+	startErr := errors.New("startup failed")
+	select {
+	case result <- startErr:
+	case err := <-done:
+		t.Fatalf("returned before collecting startup result: %v", err)
+	case <-time.After(3 * time.Second):
+		t.Fatal("agent did not collect startup result")
+	}
+	select {
+	case err := <-done:
+		if !errors.Is(err, startErr) {
+			t.Fatalf("got %v, want wrapped startup error", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("agent did not return after receiving startup result")
 	}
 }
 

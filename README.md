@@ -25,6 +25,7 @@ Fleetglance is early-stage software. Expect breaking changes, incomplete documen
 - Designed for local/self-hosted networks.
 - No authentication or TLS handling is provided by Fleetglance itself.
 - Custom themes and color palettes are not supported yet.
+- Minimum supported terminal size is **80×24**. At this size, the layout can look cramped and some labels or telemetry values may be cut off.
 
 ## Architecture
 

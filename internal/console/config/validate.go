@@ -17,6 +17,10 @@ func ValidateFleet(fleet *Fleet) error {
 		return fmt.Errorf("unsupported fleet config version: %d", fleet.Version)
 	}
 
+	if err := validateDurations(fleet); err != nil {
+		return err
+	}
+
 	if len(fleet.Ships) == 0 {
 		return errors.New("fleet must contain at least one ship")
 	}
@@ -45,5 +49,15 @@ func ValidateFleet(fleet *Fleet) error {
 		}
 	}
 
+	return nil
+}
+
+func validateDurations(fleet *Fleet) error {
+	if fleet.PullInterval <= 0 {
+		return fmt.Errorf("pull_interval must be positive, got %s", fleet.PullInterval)
+	}
+	if fleet.Timeout <= 0 {
+		return fmt.Errorf("timeout must be positive, got %s", fleet.Timeout)
+	}
 	return nil
 }

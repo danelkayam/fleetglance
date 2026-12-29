@@ -4,23 +4,30 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"fleetglance/internal/console/config"
 )
 
 func TestToShipsSortsFleetShips(t *testing.T) {
-	ships := toShips(&config.Fleet{
-		Version: 1,
+	fleet := &config.Fleet{
+		Version:      1,
+		PullInterval: 500 * time.Millisecond,
+		Timeout:      125 * time.Millisecond,
 		Ships: map[string]config.Ship{
 			"ship-c": {URL: "http://ship-c:9800"},
 			"ship-a": {URL: "http://ship-a:9800"},
 			"ship-b": {URL: "http://ship-b:9800"},
 		},
-	})
+	}
+	ships := toShips(fleet)
 
 	got := []string{}
 	for _, ship := range ships {
 		got = append(got, ship.Name)
+		if ship.PullInterval != fleet.PullInterval || ship.Timeout != fleet.Timeout {
+			t.Errorf("ship %s did not retain fleet durations: pull_interval=%v timeout=%v", ship.Name, ship.PullInterval, ship.Timeout)
+		}
 	}
 
 	want := []string{"ship-a", "ship-b", "ship-c"}

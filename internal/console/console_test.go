@@ -19,8 +19,10 @@ func testFleetWithShips(count int) *config.Fleet {
 	}
 
 	return &config.Fleet{
-		Version: 1,
-		Ships:   ships,
+		Version:      1,
+		PullInterval: 5 * time.Second,
+		Timeout:      2 * time.Second,
+		Ships:        ships,
 	}
 }
 
@@ -36,7 +38,9 @@ func TestNewConsoleCreatesEngine(t *testing.T) {
 
 func TestConsoleStartStops(t *testing.T) {
 	c := NewConsole(&config.Fleet{
-		Version: 1,
+		Version:      1,
+		PullInterval: 5 * time.Second,
+		Timeout:      2 * time.Second,
 		Ships: map[string]config.Ship{
 			"donnager": {URL: "http://donnager:9800"},
 		},

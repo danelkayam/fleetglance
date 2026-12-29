@@ -1,6 +1,7 @@
 package routers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fleetglance/internal/protocol"
@@ -13,9 +14,13 @@ import (
 type fakeTelemetryProvider struct {
 	telemetry *protocol.Telemetry
 	err       error
+	onGet     func(context.Context)
 }
 
-func (f fakeTelemetryProvider) GetTelemetry() (*protocol.Telemetry, error) {
+func (f fakeTelemetryProvider) GetTelemetry(ctx context.Context) (*protocol.Telemetry, error) {
+	if f.onGet != nil {
+		f.onGet(ctx)
+	}
 	return f.telemetry, f.err
 }
 
@@ -130,6 +135,31 @@ func TestTelemetrySuccess(t *testing.T) {
 	}
 }
 
+func TestTelemetryRequestContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/telemetry", nil)
+
+	var got context.Context
+	router := NewRouter(Params{
+		TelemetryProvider: fakeTelemetryProvider{
+			telemetry: testTelemetry(),
+			onGet: func(ctx context.Context) {
+				got = ctx
+				cancel()
+			},
+		},
+	})
+	router.ServeHTTP(httptest.NewRecorder(), req)
+
+	if got != req.Context() {
+		t.Fatal("provider did not receive the incoming request context")
+	}
+	if !errors.Is(got.Err(), context.Canceled) {
+		t.Fatalf("expected request cancellation at provider, got %v", got.Err())
+	}
+}
+
 func TestTelemetryPartialSections(t *testing.T) {
 	telemetry := testTelemetry()
 	telemetry.Memory = nil
@@ -156,6 +186,12 @@ func TestTelemetryPartialSections(t *testing.T) {
 	}
 
 	data := objectField(t, body, "data")
+	if body["error"] != nil || data["uptime_seconds"] != float64(123) {
+		t.Fatalf("expected partial telemetry with uptime and no error, got %#v", body)
+	}
+	if objectField(t, data, "cpu")["usage_percent"] != 12.5 || objectField(t, data, "storage")["total_bytes"] != float64(8192) {
+		t.Fatalf("expected CPU and storage to be preserved, got %#v", data)
+	}
 	if _, ok := data["memory"]; !ok {
 		t.Fatal("expected memory field to be present")
 	}

@@ -23,7 +23,7 @@ func (h *TelemetryHandler) BindRoutes(router *gin.Engine) {
 }
 
 func (h *TelemetryHandler) GetTelemetry(c *gin.Context) {
-	telemetry, err := h.provider.GetTelemetry()
+	telemetry, err := h.provider.GetTelemetry(c.Request.Context())
 	if err != nil {
 		AbortWithError(c, err)
 		return

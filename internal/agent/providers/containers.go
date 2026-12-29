@@ -10,10 +10,15 @@ import (
 	"github.com/rs/zerolog/log"
 )
 
-const dockerTelemetryTimeout = 2 * time.Second
+const dockerTelemetryTimeout = time.Second
 
-func (p *provider) getContainers() *protocol.Containers {
+func (p *provider) getContainers(ctx context.Context) *protocol.Containers {
+	// API negotiation and container listing share the same deadline.
+	ctx, cancel := context.WithTimeout(ctx, dockerTelemetryTimeout)
+	defer cancel()
+
 	apiClient, err := client.New(
+		client.WithHost(p.dockerHost),
 		client.WithTimeout(dockerTelemetryTimeout),
 	)
 	if err != nil {
@@ -23,9 +28,6 @@ func (p *provider) getContainers() *protocol.Containers {
 	defer func() {
 		_ = apiClient.Close()
 	}()
-
-	ctx, cancel := context.WithTimeout(context.Background(), dockerTelemetryTimeout)
-	defer cancel()
 
 	result, err := apiClient.ContainerList(ctx, client.ContainerListOptions{
 		All: true,

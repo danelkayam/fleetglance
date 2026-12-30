@@ -1,13 +1,13 @@
 package providers
 
 import (
-	"fleetglance/internal/protocol"
+	"fleetglance/internal/common"
 
 	"github.com/rs/zerolog/log"
 	"github.com/shirou/gopsutil/v4/cpu"
 )
 
-func (p *provider) getCPU() *protocol.CPU {
+func (p *provider) getCPU() *common.CPU {
 	values, err := cpu.Percent(0, false)
 	if err != nil {
 		log.Warn().Err(err).Msg("Failed collecting CPU telemetry")
@@ -19,7 +19,7 @@ func (p *provider) getCPU() *protocol.CPU {
 		return nil
 	}
 
-	return &protocol.CPU{
+	return &common.CPU{
 		UsagePercent: roundPercent(values[0]),
 	}
 }

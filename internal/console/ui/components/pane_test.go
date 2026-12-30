@@ -1,7 +1,7 @@
 package components
 
 import (
-	"fleetglance/internal/protocol"
+	"fleetglance/internal/common"
 	"strings"
 	"testing"
 
@@ -12,12 +12,12 @@ func TestConstrainedCompactPaneShowsAllSummaryRows(t *testing.T) {
 	pane := Pane{
 		Ship: Ship{
 			Name: "ship-a",
-			Telemetry: &protocol.Telemetry{
+			Telemetry: &common.Telemetry{
 				UptimeSeconds: 90,
-				CPU:           &protocol.CPU{UsagePercent: 50},
-				Memory:        &protocol.Memory{UsagePercent: 50},
-				Storage:       &protocol.Storage{UsagePercent: 50},
-				Containers:    &protocol.Containers{Running: 1, Total: 2},
+				CPU:           &common.CPU{UsagePercent: 50},
+				Memory:        &common.Memory{UsagePercent: 50},
+				Storage:       &common.Storage{UsagePercent: 50},
+				Containers:    &common.Containers{Running: 1, Total: 2},
 			},
 			Status: StatusOnline,
 		},

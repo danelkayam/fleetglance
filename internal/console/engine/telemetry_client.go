@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"fleetglance/internal/protocol"
+	"fleetglance/internal/common"
 )
 
 const telemetryPath = "/api/telemetry"
@@ -25,7 +25,7 @@ func NewClient(timeout time.Duration) *Client {
 	}
 }
 
-func (c *Client) Get(ctx context.Context, shipUrl string) (*protocol.Telemetry, error) {
+func (c *Client) Get(ctx context.Context, shipUrl string) (*common.Telemetry, error) {
 	url := appendPath(shipUrl)
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
@@ -47,7 +47,7 @@ func (c *Client) Get(ctx context.Context, shipUrl string) (*protocol.Telemetry, 
 		return nil, fmt.Errorf("get telemetry: unexpected status %d", res.StatusCode)
 	}
 
-	var response protocol.Response[protocol.Telemetry]
+	var response common.Response[common.Telemetry]
 	if err := json.NewDecoder(res.Body).Decode(&response); err != nil {
 		return nil, fmt.Errorf("decode telemetry response: %w", err)
 	}

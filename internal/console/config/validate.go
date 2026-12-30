@@ -2,62 +2,52 @@ package config
 
 import (
 	"errors"
+	"fleetglance/internal/common"
 	"fmt"
 	"net/url"
-	"sort"
 	"strings"
 )
 
+// ValidateFleet checks the fleet and fills in zero polling durations on success.
 func ValidateFleet(fleet *Fleet) error {
 	if fleet == nil {
 		return errors.New("fleet config is required")
 	}
 
-	if fleet.Version != 1 {
-		return fmt.Errorf("unsupported fleet config version: %d", fleet.Version)
-	}
-
-	if err := validateDurations(fleet); err != nil {
-		return err
-	}
-
-	if len(fleet.Ships) == 0 {
-		return errors.New("fleet must contain at least one ship")
-	}
 	if len(fleet.Ships) > MaxShips {
-		return fmt.Errorf("fleet supports at most %d ships", MaxShips)
+		// Report other fleet errors without traversing an oversized ship map.
+		err := common.ValidateStructExcept(fleet, "Ships")
+		problems := formatFleetValidationErrors(err)
+		problems["ships"] = fmt.Sprintf("must contain at most %d ships", MaxShips)
+		return &fleetValidationError{problems: problems, cause: err}
 	}
 
-	shipNames := make([]string, 0, len(fleet.Ships))
-	for name := range fleet.Ships {
-		shipNames = append(shipNames, name)
-	}
-	sort.Strings(shipNames)
-
-	for _, name := range shipNames {
-		ship := fleet.Ships[name]
-		if strings.TrimSpace(ship.URL) == "" {
-			return fmt.Errorf("ship %q url is required", name)
-		}
-
-		parsedURL, err := url.Parse(ship.URL)
-		if err != nil || parsedURL.Host == "" || (parsedURL.Scheme != "http" && parsedURL.Scheme != "https") {
-			return fmt.Errorf("ship %q url must be absolute http/https URL", name)
-		}
-		if parsedURL.Path != "" && parsedURL.Path != "/" {
-			return fmt.Errorf("ship %q url must be agent base URL without path", name)
-		}
+	err := common.ValidateStruct(fleet)
+	problems := formatFleetValidationErrors(err)
+	checkBaseURLs(fleet.Ships, problems)
+	if len(problems) > 0 {
+		return &fleetValidationError{problems: problems, cause: err}
 	}
 
+	fleet.applyDefaults()
 	return nil
 }
 
-func validateDurations(fleet *Fleet) error {
-	if fleet.PullInterval <= 0 {
-		return fmt.Errorf("pull_interval must be positive, got %s", fleet.PullInterval)
+func checkBaseURLs(ships map[string]Ship, problems map[string]string) {
+	for name, ship := range ships {
+		field := shipURLField(name)
+		if _, invalid := problems[field]; invalid {
+			continue
+		}
+		u, err := url.Parse(ship.URL)
+		if err != nil || u.Hostname() == "" {
+			problems[field] = "must have a hostname"
+			continue
+		}
+
+		// The telemetry client appends the endpoint directly to the base URL.
+		if (u.Path != "" && u.Path != "/") || strings.ContainsAny(ship.URL, "?#") {
+			problems[field] = "must be an agent base URL without a path, query or fragment"
+		}
 	}
-	if fleet.Timeout <= 0 {
-		return fmt.Errorf("timeout must be positive, got %s", fleet.Timeout)
-	}
-	return nil
 }

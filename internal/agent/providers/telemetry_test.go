@@ -6,7 +6,7 @@ import (
 	"fleetglance/internal/agent/providers"
 	"fleetglance/internal/agent/routers"
 	"fleetglance/internal/console/engine"
-	"fleetglance/internal/protocol"
+	"fleetglance/internal/common"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -43,7 +43,7 @@ func TestDockerTimeoutAndRecovery(t *testing.T) {
 			if err != nil {
 				t.Fatalf("poll after Docker recovery: %v", err)
 			}
-			want := protocol.Containers{Running: 1, Total: 2}
+			want := common.Containers{Running: 1, Total: 2}
 			if data.Containers == nil || *data.Containers != want {
 				t.Fatalf("expected recovered containers %+v, got %+v", want, data.Containers)
 			}
@@ -157,7 +157,7 @@ func waitForDockerCancellation(t *testing.T, canceled <-chan struct{}) {
 	}
 }
 
-func assertPartialTelemetry(t *testing.T, data *protocol.Telemetry) {
+func assertPartialTelemetry(t *testing.T, data *common.Telemetry) {
 	t.Helper()
 	if data == nil || data.CPU == nil || data.Memory == nil || data.Storage == nil || data.UptimeSeconds <= 0 {
 		t.Fatalf("expected host telemetry to be preserved, got %+v", data)

@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"fleetglance/internal/protocol"
+	"fleetglance/internal/common"
 
 	"github.com/moby/moby/client"
 	"github.com/rs/zerolog/log"
@@ -12,7 +12,7 @@ import (
 
 const dockerTelemetryTimeout = time.Second
 
-func (p *provider) getContainers(ctx context.Context) *protocol.Containers {
+func (p *provider) getContainers(ctx context.Context) *common.Containers {
 	// API negotiation and container listing share the same deadline.
 	ctx, cancel := context.WithTimeout(ctx, dockerTelemetryTimeout)
 	defer cancel()
@@ -37,7 +37,7 @@ func (p *provider) getContainers(ctx context.Context) *protocol.Containers {
 		return nil
 	}
 
-	containers := &protocol.Containers{
+	containers := &common.Containers{
 		Total: len(result.Items),
 	}
 	for _, item := range result.Items {

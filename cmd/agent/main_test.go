@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fleetglance/internal/agent"
+	"fleetglance/internal/common"
 	"fleetglance/internal/version"
 	"net"
 	"os"
@@ -18,7 +19,7 @@ func TestLoadParamsUsesDefaultsWithoutDotEnv(t *testing.T) {
 	withoutDotEnv(t)
 	unsetAgentEnv(t)
 
-	params, err := loadParams()
+	params, err := common.LoadParams[Params]()
 	if err != nil {
 		t.Fatalf("load params: %v", err)
 	}
@@ -41,7 +42,7 @@ func TestLoadParamsUsesEnv(t *testing.T) {
 	t.Setenv("DEBUG", "true")
 	t.Setenv("LOG_FORMAT", "json")
 
-	params, err := loadParams()
+	params, err := common.LoadParams[Params]()
 	if err != nil {
 		t.Fatalf("load params: %v", err)
 	}
@@ -57,7 +58,7 @@ func TestLoadParamsUsesEnv(t *testing.T) {
 	}
 }
 
-func TestLoadParamsRejectsInvalidEnv(t *testing.T) {
+func TestCommandRejectsInvalidEnv(t *testing.T) {
 	tests := []struct {
 		name    string
 		envKey  string
@@ -96,7 +97,11 @@ func TestLoadParamsRejectsInvalidEnv(t *testing.T) {
 			unsetAgentEnv(t)
 			t.Setenv(tt.envKey, tt.envVal)
 
-			_, err := loadParams()
+			cmd := newCommand(&bytes.Buffer{}, &bytes.Buffer{}, func(*Params) error {
+				t.Fatal("runtime started with invalid parameters")
+				return nil
+			})
+			err := cmd.Run(t.Context(), []string{"fleetglance-agent"})
 			if err == nil {
 				t.Fatal("expected error")
 			}

@@ -2,7 +2,7 @@ package providers
 
 import (
 	"context"
-	"fleetglance/internal/protocol"
+	"fleetglance/internal/common"
 	"fleetglance/internal/version"
 	"fmt"
 	"time"
@@ -11,7 +11,7 @@ import (
 )
 
 type TelemetryProvider interface {
-	GetTelemetry(ctx context.Context) (*protocol.Telemetry, error)
+	GetTelemetry(ctx context.Context) (*common.Telemetry, error)
 }
 
 type provider struct {
@@ -23,8 +23,8 @@ func New() TelemetryProvider {
 }
 
 // GetTelemetry returns the current agent telemetry.
-func (p *provider) GetTelemetry(ctx context.Context) (*protocol.Telemetry, error) {
-	return &protocol.Telemetry{
+func (p *provider) GetTelemetry(ctx context.Context) (*common.Telemetry, error) {
+	return &common.Telemetry{
 		AgentVersion:  fmt.Sprintf("%s-%s", version.Version, version.Commit),
 		Timestamp:     time.Now(),
 		UptimeSeconds: p.getUptimeSeconds(),

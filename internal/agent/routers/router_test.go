@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fleetglance/internal/protocol"
+	"fleetglance/internal/common"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -12,12 +12,12 @@ import (
 )
 
 type fakeTelemetryProvider struct {
-	telemetry *protocol.Telemetry
+	telemetry *common.Telemetry
 	err       error
 	onGet     func(context.Context)
 }
 
-func (f fakeTelemetryProvider) GetTelemetry(ctx context.Context) (*protocol.Telemetry, error) {
+func (f fakeTelemetryProvider) GetTelemetry(ctx context.Context) (*common.Telemetry, error) {
 	if f.onGet != nil {
 		f.onGet(ctx)
 	}
@@ -210,7 +210,7 @@ func TestTelemetryProviderError(t *testing.T) {
 	router := NewRouter(Params{
 		Debug: false,
 		TelemetryProvider: fakeTelemetryProvider{
-			err: errors.Join(protocol.ErrTelemetryFailed, errors.New("collector failed")),
+			err: errors.Join(common.ErrTelemetryFailed, errors.New("collector failed")),
 		},
 	})
 
@@ -338,25 +338,25 @@ func TestStrictRouting(t *testing.T) {
 	}
 }
 
-func testTelemetry() *protocol.Telemetry {
-	return &protocol.Telemetry{
+func testTelemetry() *common.Telemetry {
+	return &common.Telemetry{
 		AgentVersion:  "test-version",
 		Timestamp:     time.Date(2026, 5, 6, 12, 0, 0, 123456789, time.UTC),
 		UptimeSeconds: 123,
-		CPU: &protocol.CPU{
+		CPU: &common.CPU{
 			UsagePercent: 12.5,
 		},
-		Memory: &protocol.Memory{
+		Memory: &common.Memory{
 			UsedBytes:    1024,
 			TotalBytes:   2048,
 			UsagePercent: 50,
 		},
-		Storage: &protocol.Storage{
+		Storage: &common.Storage{
 			UsedBytes:    4096,
 			TotalBytes:   8192,
 			UsagePercent: 50,
 		},
-		Containers: &protocol.Containers{
+		Containers: &common.Containers{
 			Running: 2,
 			Total:   3,
 		},

@@ -3,7 +3,7 @@ package ui
 import (
 	"fleetglance/internal/console/config"
 	"fleetglance/internal/console/engine"
-	"fleetglance/internal/protocol"
+	"fleetglance/internal/common"
 	"sort"
 	"time"
 
@@ -21,7 +21,7 @@ type Model struct {
 
 type shipState struct {
 	name      string
-	telemetry *protocol.Telemetry
+	telemetry *common.Telemetry
 	err       error
 	seen      bool
 }

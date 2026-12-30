@@ -2,7 +2,7 @@ package handlers
 
 import (
 	"errors"
-	"fleetglance/internal/protocol"
+	"fleetglance/internal/common"
 	"fmt"
 	"net/http"
 	"strings"
@@ -18,31 +18,31 @@ func TestResolveStatusAndMessage(t *testing.T) {
 	}{
 		{
 			name:        "invalid args",
-			err:         protocol.ErrInvalidArgs,
+			err:         common.ErrInvalidArgs,
 			wantStatus:  http.StatusBadRequest,
 			wantMessage: "Invalid request: invalid arguments",
 		},
 		{
 			name:        "telemetry unavailable",
-			err:         protocol.ErrTelemetryUnavailable,
+			err:         common.ErrTelemetryUnavailable,
 			wantStatus:  http.StatusServiceUnavailable,
 			wantMessage: "Telemetry unavailable: telemetry unavailable",
 		},
 		{
 			name:        "telemetry failed",
-			err:         protocol.ErrTelemetryFailed,
+			err:         common.ErrTelemetryFailed,
 			wantStatus:  http.StatusInternalServerError,
 			wantMessage: "Telemetry collection failed: telemetry collection failed",
 		},
 		{
 			name:        "unauthenticated",
-			err:         protocol.ErrUnauthenticated,
+			err:         common.ErrUnauthenticated,
 			wantStatus:  http.StatusUnauthorized,
 			wantMessage: "Unauthorized: unauthenticated",
 		},
 		{
 			name:        "unauthorized",
-			err:         protocol.ErrUnauthorized,
+			err:         common.ErrUnauthorized,
 			wantStatus:  http.StatusForbidden,
 			wantMessage: "Forbidden: unauthorized",
 		},
@@ -54,7 +54,7 @@ func TestResolveStatusAndMessage(t *testing.T) {
 		},
 		{
 			name:        "wrapped protocol error",
-			err:         fmt.Errorf("collector wrapped: %w", protocol.ErrTelemetryUnavailable),
+			err:         fmt.Errorf("collector wrapped: %w", common.ErrTelemetryUnavailable),
 			wantStatus:  http.StatusServiceUnavailable,
 			wantMessage: "Telemetry unavailable: collector wrapped: telemetry unavailable",
 		},
@@ -75,7 +75,7 @@ func TestResolveStatusAndMessage(t *testing.T) {
 }
 
 func TestResolveStatusAndMessagePrefersFirstMatchingProtocolError(t *testing.T) {
-	err := errors.Join(protocol.ErrInvalidArgs, protocol.ErrUnauthorized)
+	err := errors.Join(common.ErrInvalidArgs, common.ErrUnauthorized)
 
 	status, message := resolveStatusAndMessage(err)
 

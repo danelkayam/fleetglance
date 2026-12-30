@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fleetglance/internal/console/config"
 	"fleetglance/internal/console/engine"
-	"fleetglance/internal/protocol"
+	"fleetglance/internal/common"
 	"reflect"
 	"strings"
 	"testing"
@@ -57,12 +57,12 @@ func TestTelemetryEventMarksShipOnline(t *testing.T) {
 	model := newTestModel()
 	model = updateModel(t, model, TelemetryEventMsg(engine.Event{
 		ShipName: "donnager",
-		Telemetry: &protocol.Telemetry{
+		Telemetry: &common.Telemetry{
 			UptimeSeconds: 5 * 24 * 60 * 60,
-			CPU:           &protocol.CPU{UsagePercent: 2.1},
-			Memory:        &protocol.Memory{UsagePercent: 23.4},
-			Storage:       &protocol.Storage{UsagePercent: 52.8},
-			Containers:    &protocol.Containers{Running: 4, Total: 5},
+			CPU:           &common.CPU{UsagePercent: 2.1},
+			Memory:        &common.Memory{UsagePercent: 23.4},
+			Storage:       &common.Storage{UsagePercent: 52.8},
+			Containers:    &common.Containers{Running: 4, Total: 5},
 		},
 	}))
 
@@ -87,7 +87,7 @@ func TestErrorEventMarksShipFailed(t *testing.T) {
 	model := newTestModel()
 	model = updateModel(t, model, TelemetryEventMsg(engine.Event{
 		ShipName:  "donnager",
-		Telemetry: &protocol.Telemetry{Containers: &protocol.Containers{Running: 4, Total: 5}},
+		Telemetry: &common.Telemetry{Containers: &common.Containers{Running: 4, Total: 5}},
 	}))
 	model = updateModel(t, model, TelemetryEventMsg(engine.Event{
 		ShipName: "donnager",
@@ -112,7 +112,7 @@ func TestNilTelemetrySectionsRenderWithoutPanic(t *testing.T) {
 	model := newTestModel()
 	model = updateModel(t, model, TelemetryEventMsg(engine.Event{
 		ShipName:  "donnager",
-		Telemetry: &protocol.Telemetry{},
+		Telemetry: &common.Telemetry{},
 	}))
 
 	view := model.View().Content

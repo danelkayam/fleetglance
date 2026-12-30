@@ -2,7 +2,7 @@ package handlers
 
 import (
 	"fleetglance/internal/agent/providers"
-	"fleetglance/internal/protocol"
+	"fleetglance/internal/common"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -29,7 +29,7 @@ func (h *TelemetryHandler) GetTelemetry(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, protocol.Response[*protocol.Telemetry]{
+	c.JSON(http.StatusOK, common.Response[*common.Telemetry]{
 		Data:  &telemetry,
 		Error: nil,
 	})

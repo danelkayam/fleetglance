@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fleetglance/internal/agent"
+	"fleetglance/internal/common"
 	"fleetglance/internal/version"
 	"fmt"
 	"io"
@@ -11,9 +12,6 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/caarlos0/env/v11"
-	"github.com/go-playground/validator/v10"
-	"github.com/joho/godotenv"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 	"github.com/urfave/cli/v3"
@@ -51,9 +49,12 @@ func newCommand(out io.Writer, errOut io.Writer, run func(*Params) error) *cli.C
 				return err
 			}
 
-			params, err := loadParams()
+			params, err := common.LoadParams[Params]()
 			if err != nil {
 				return fmt.Errorf("load parameters: %w", err)
+			}
+			if err := common.ValidateStruct(params); err != nil {
+				return fmt.Errorf("validate params: %w", err)
 			}
 
 			return run(params)
@@ -111,21 +112,4 @@ func waitForAgent(a *agent.Agent, result <-chan error, signals <-chan os.Signal)
 	log.Info().Msg("Shutting down fleetglance agent... DONE")
 
 	return runErr
-}
-
-func loadParams() (*Params, error) {
-	// Optional local development file.
-	// Missing .env should not fail the service.
-	_ = godotenv.Load(".env")
-
-	params, err := env.ParseAs[Params]()
-	if err != nil {
-		return nil, fmt.Errorf("parse env: %w", err)
-	}
-
-	if err := validator.New().Struct(params); err != nil {
-		return nil, fmt.Errorf("validate params: %w", err)
-	}
-
-	return &params, nil
 }

@@ -8,6 +8,9 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
 )
 
 func TestLoadParamsRequiresConfigPath(t *testing.T) {
@@ -48,24 +51,44 @@ func TestLoadParamsUsesEnvConfigPath(t *testing.T) {
 	}
 }
 
-func TestLoadParamsFlagOverridesEnvConfigPath(t *testing.T) {
-	withoutDotEnv(t)
-	t.Setenv("FLEETGLANCE_CONFIG_PATH", "env.yaml")
+func TestLoadParamsFlagConfigPath(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		path string
+	}{
+		{"flag only", ""},
+		{"flag overrides env", "env.yaml"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			withoutDotEnv(t)
+			t.Setenv("FLEETGLANCE_CONFIG_PATH", tt.path)
 
-	var params *Params
-	cmd := newCommand(&bytes.Buffer{}, &bytes.Buffer{}, func(got *Params) error {
-		params = got
+			var path string
+			cmd := newCommand(&bytes.Buffer{}, &bytes.Buffer{}, func(got *Params) error {
+				path = got.ConfigPath
+				return nil
+			})
+			if err := cmd.Run(t.Context(), []string{"fleetglance-console", "-f", "flag.yaml"}); err != nil {
+				t.Fatalf("run command: %v", err)
+			}
+			if path != "flag.yaml" {
+				t.Fatalf("expected flag config path, got %q", path)
+			}
+		})
+	}
+}
+
+func TestCommandRejectsInvalidLogFormatWithConfigFlag(t *testing.T) {
+	withoutDotEnv(t)
+	t.Setenv("FLEETGLANCE_CONFIG_PATH", "")
+	t.Setenv("LOG_FORMAT", "invalid")
+	cmd := newCommand(&bytes.Buffer{}, &bytes.Buffer{}, func(*Params) error {
+		t.Fatal("runtime started with invalid parameters")
 		return nil
 	})
-
-	if err := cmd.Run(context.Background(), []string{"fleetglance-console", "-f", "flag.yaml"}); err != nil {
-		t.Fatalf("run command: %v", err)
-	}
-	if params == nil {
-		t.Fatal("expected runtime to receive params")
-	}
-	if params.ConfigPath != "flag.yaml" {
-		t.Fatalf("expected flag config path, got %q", params.ConfigPath)
+	err := cmd.Run(t.Context(), []string{"fleetglance-console", "-f", "flag.yaml"})
+	if err == nil || !strings.Contains(err.Error(), "LogFormat") {
+		t.Fatalf("expected log format error, got %v", err)
 	}
 }
 
@@ -125,6 +148,37 @@ func TestStartConsoleReturnsConfigLoadError(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "load fleet config") {
 		t.Fatalf("expected load fleet config error, got %q", err.Error())
+	}
+}
+
+func TestStartConsoleReturnsFleetValidationErrorsOnce(t *testing.T) {
+	t.Chdir(t.TempDir())
+	const data = `version: 1
+pull_interval: -5s
+ships:
+  donnager:
+    url: ftp://donnager:9800
+  nostromo: {}
+`
+	if err := os.WriteFile("fleet.yaml", []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var logs bytes.Buffer
+	original := log.Logger
+	log.Logger = zerolog.New(&logs)
+	t.Cleanup(func() { log.Logger = original })
+
+	err := startConsole(&Params{ConfigPath: "fleet.yaml", LogFormat: "json"})
+	const want = `invalid fleet configuration:
+  - pull_interval must be zero or positive, got -5s
+  - ships.donnager.url must be an absolute HTTP or HTTPS URL
+  - ships.nostromo.url is required`
+	if err == nil || err.Error() != want {
+		t.Fatalf("got:\n%v\nwant:\n%s", err, want)
+	}
+	if strings.Contains(logs.String(), "invalid fleet configuration") {
+		t.Fatalf("validation errors also logged: %s", logs.String())
 	}
 }
 

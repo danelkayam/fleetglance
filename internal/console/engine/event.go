@@ -1,9 +1,9 @@
 package engine
 
-import "fleetglance/internal/protocol"
+import "fleetglance/internal/common"
 
 type Event struct {
 	ShipName  string
-	Telemetry *protocol.Telemetry
+	Telemetry *common.Telemetry
 	Error     error
 }

@@ -9,12 +9,21 @@ const (
 )
 
 type Fleet struct {
-	Version      int             `yaml:"version"`
-	PullInterval time.Duration   `yaml:"pull_interval,omitempty"`
-	Timeout      time.Duration   `yaml:"timeout,omitempty"`
-	Ships        map[string]Ship `yaml:"ships"`
+	Version      int             `yaml:"version" validate:"required,eq=1"`
+	PullInterval time.Duration   `yaml:"pull_interval,omitempty" validate:"min=0"`
+	Timeout      time.Duration   `yaml:"timeout,omitempty" validate:"min=0"`
+	Ships        map[string]Ship `yaml:"ships" validate:"required,min=1,dive,keys,notempty,endkeys"`
 }
 
 type Ship struct {
-	URL string `yaml:"url"`
+	URL string `yaml:"url" validate:"required,http_url"`
+}
+
+func (f *Fleet) applyDefaults() {
+	if f.PullInterval == 0 {
+		f.PullInterval = defaultPullInterval
+	}
+	if f.Timeout == 0 {
+		f.Timeout = defaultTimeout
+	}
 }

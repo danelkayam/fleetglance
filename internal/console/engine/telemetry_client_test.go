@@ -9,28 +9,28 @@ import (
 	"testing"
 	"time"
 
-	"fleetglance/internal/protocol"
+	"fleetglance/internal/common"
 )
 
 func TestClientGetTelemetrySuccess(t *testing.T) {
-	wantTelemetry := protocol.Telemetry{
+	wantTelemetry := common.Telemetry{
 		AgentVersion:  "test-version",
 		Timestamp:     time.Date(2026, 5, 6, 12, 0, 0, 0, time.UTC),
 		UptimeSeconds: 123,
-		CPU: &protocol.CPU{
+		CPU: &common.CPU{
 			UsagePercent: 12.5,
 		},
-		Memory: &protocol.Memory{
+		Memory: &common.Memory{
 			UsedBytes:    1024,
 			TotalBytes:   2048,
 			UsagePercent: 50,
 		},
-		Storage: &protocol.Storage{
+		Storage: &common.Storage{
 			UsedBytes:    4096,
 			TotalBytes:   8192,
 			UsagePercent: 50,
 		},
-		Containers: &protocol.Containers{
+		Containers: &common.Containers{
 			Running: 2,
 			Total:   3,
 		},
@@ -48,7 +48,7 @@ func TestClientGetTelemetrySuccess(t *testing.T) {
 		}
 
 		w.Header().Set("Content-Type", "application/json")
-		if err := json.NewEncoder(w).Encode(protocol.Response[protocol.Telemetry]{
+		if err := json.NewEncoder(w).Encode(common.Response[common.Telemetry]{
 			Data:  &wantTelemetry,
 			Error: nil,
 		}); err != nil {
@@ -77,8 +77,8 @@ func TestClientGetTelemetryDoesNotDuplicateTelemetryPath(t *testing.T) {
 	var gotPath string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotPath = r.URL.Path
-		telemetry := protocol.Telemetry{AgentVersion: "test-version"}
-		if err := json.NewEncoder(w).Encode(protocol.Response[protocol.Telemetry]{
+		telemetry := common.Telemetry{AgentVersion: "test-version"}
+		if err := json.NewEncoder(w).Encode(common.Response[common.Telemetry]{
 			Data: &telemetry,
 		}); err != nil {
 			t.Fatalf("encode response: %v", err)
@@ -147,8 +147,8 @@ func TestClientGetTelemetryErrors(t *testing.T) {
 		{
 			name: "error envelope",
 			handler: func(w http.ResponseWriter, _ *http.Request) {
-				err := json.NewEncoder(w).Encode(protocol.Response[protocol.Telemetry]{
-					Error: &protocol.ResponseError{
+				err := json.NewEncoder(w).Encode(common.Response[common.Telemetry]{
+					Error: &common.ResponseError{
 						Message: "ship offline",
 					},
 				})
@@ -161,7 +161,7 @@ func TestClientGetTelemetryErrors(t *testing.T) {
 		{
 			name: "missing data",
 			handler: func(w http.ResponseWriter, _ *http.Request) {
-				err := json.NewEncoder(w).Encode(protocol.Response[protocol.Telemetry]{})
+				err := json.NewEncoder(w).Encode(common.Response[common.Telemetry]{})
 				if err != nil {
 					t.Fatalf("encode response: %v", err)
 				}

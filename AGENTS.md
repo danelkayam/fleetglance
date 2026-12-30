@@ -31,7 +31,7 @@ The project uses a small pull-based model: each server runs an agent that expose
 - **Telemetry**
   - The structured health data returned by an agent.
   - Current protocol fields include agent version, timestamp, uptime, CPU, memory, storage, and containers.
-  - Defined in `internal/protocol/telemetry.go`.
+  - Defined in `internal/common/telemetry.go`.
 
 - **Event**
   - A console-side message produced by the engine for a specific ship.
@@ -40,22 +40,22 @@ The project uses a small pull-based model: each server runs an agent that expose
 
 - **Protocol**
   - Shared JSON response and telemetry structures used by agent and console.
-  - Lives under `internal/protocol`.
+  - The Go types live in `internal/common`.
   - JSON field names are snake_case and must remain stable unless a protocol change is explicitly requested.
 
 ## Architecture
 
 ### Agent flow
 
-1. `cmd/agent/main.go` loads runtime params from `.env` and environment variables.
+1. `cmd/agent/main.go` calls `common.LoadParams[Params]()` to parse the environment and optional `.env` file, then validates the result once with `common.ValidateStruct`.
 2. It creates `agent.NewAgent(...)`.
 3. `Agent.Start()` creates the Gin router and starts an HTTP server.
 4. The router exposes:
    - `GET /healthz`
    - `GET /api/telemetry`
-5. The telemetry handler calls `providers.TelemetryProvider.GetTelemetry()`.
-6. The provider collects host telemetry and returns `protocol.Telemetry`.
-7. The handler wraps the payload in `protocol.Response[T]`.
+5. The telemetry handler passes the request context to `providers.TelemetryProvider.GetTelemetry(ctx)`.
+6. The provider collects host telemetry and returns a pointer to `common.Telemetry`.
+7. The handler wraps the payload in `common.Response[T]`.
 
 Current agent defaults:
 
@@ -72,21 +72,21 @@ Telemetry collection rules:
 
 ### Console flow
 
-1. `cmd/console/main.go` loads params from `.env`, environment variables, and flags.
+1. `cmd/console/main.go` calls `common.LoadParams[Params]()` to parse the environment and optional `.env` file.
 2. Config path can come from:
    - `FLEETGLANCE_CONFIG_PATH`
    - `-f path/to/fleetglance.yaml`
-3. The `-f` flag overrides `FLEETGLANCE_CONFIG_PATH`.
+3. `resolveParams` applies the `-f` override, checks that the config path is present, then calls `common.ValidateStruct` once.
 4. `config.LoadFleet(path)` parses YAML and applies defaults.
-5. `console.NewConsole(fleet)` creates a single-use console runtime.
-6. `Console.Start()` validates the fleet config, starts the engine, starts Bubble Tea, and forwards engine events to the UI.
-7. `Console.Stop()` stops the engine and quits the Bubble Tea program.
+5. `startConsole` calls `config.ValidateFleet(fleet)` before constructing the console. Validation errors are returned together in sorted YAML path order.
+6. `console.NewConsole(fleet)` creates a single-use console runtime.
+7. `Console.Start()` starts the engine, starts Bubble Tea, and forwards engine events to the UI.
+8. `Console.Stop()` stops the engine and quits the Bubble Tea program.
 
 Current console config defaults:
 
 - `pull_interval: 5s`
 - `timeout: 2s`
-- maximum ships: `8`
 
 Current config shape:
 
@@ -103,9 +103,12 @@ ships:
     url: http://nostromo:9800
 ```
 
-Important config rule:
+### Fleet validation
 
-- Ship URLs are agent base URLs only.
+- A fleet contains one to `config.MaxShips` ships. The constant in `internal/console/config/fleet.go` sets the upper limit, currently 8.
+- Ship names must contain a non-whitespace character. The `notempty` validator checks map keys and preserves the original names.
+- Omitted or zero durations use the defaults above. `ValidateFleet` also applies these defaults to directly constructed fleets on success. Negative durations are invalid.
+- Ship URLs must be absolute HTTP or HTTPS agent base URLs with a hostname. A trailing slash is allowed. Paths, queries, and fragments are invalid.
 - Do not put `/api/telemetry` in config URLs.
 - The console telemetry client appends `/api/telemetry` internally.
 
@@ -199,7 +202,7 @@ Error response:
   - Console lifecycle and Bubble Tea program ownership.
 
 - `internal/console/config`
-  - Fleet YAML loading, defaults, and validation.
+  - Fleet YAML loading, defaults, and validation. `validation_errors.go` formats fleet-specific messages and preserves underlying validator errors.
 
 - `internal/console/engine`
   - Pull-based telemetry engine and HTTP telemetry client.
@@ -207,8 +210,10 @@ Error response:
 - `internal/console/ui`
   - Bubble Tea model, messages, formatting, theme, and view rendering.
 
-- `internal/protocol`
-  - Shared API protocol types.
+- `internal/common`
+  - Shared telemetry types, response envelopes, and errors used by the agent and console.
+  - `LoadParams` parses environment values. The entrypoints apply any flag overrides before validating the resolved parameters.
+  - Shared struct validation returns errors without logging. The caller handles presentation.
 
 - `internal/version`
   - Build-time version metadata injected through ldflags.
@@ -327,8 +332,8 @@ Development tool binaries are installed under `bin-tools/` by Makefile targets. 
 
 ### Protocol rules
 
-- Shared protocol types live in `internal/protocol`.
-- Keep the response envelope generic: `protocol.Response[T]`.
+- Shared protocol types live in `internal/common`.
+- Keep the response envelope generic with `common.Response[T]`.
 - Success responses use `data`.
 - Error responses use `data: null` and `error.message`.
 - Do not add fields to the public telemetry protocol without tests.
@@ -343,7 +348,7 @@ Development tool binaries are installed under `bin-tools/` by Makefile targets. 
   - Bubble Tea and Lip Gloss for console TUI.
   - gopsutil for host telemetry.
   - caarlos0/env and godotenv for env loading.
-  - validator for parameter validation.
+  - validator for parameter and fleet validation.
   - yaml.v3 for fleet YAML parsing.
   - zerolog for logging.
 - Do not switch YAML libraries, routers, TUI framework, or logging libraries unless explicitly requested.

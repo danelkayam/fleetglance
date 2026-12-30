@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fleetglance/internal/common"
 	"fleetglance/internal/console"
 	"fleetglance/internal/console/config"
 	"fleetglance/internal/version"
@@ -12,9 +13,6 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/caarlos0/env/v11"
-	"github.com/go-playground/validator/v10"
-	"github.com/joho/godotenv"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 	"github.com/urfave/cli/v3"
@@ -81,8 +79,7 @@ func startConsole(params *Params) error {
 	}
 
 	if err := config.ValidateFleet(fleet); err != nil {
-		log.Error().Err(err).Msg("Failed validating fleet config")
-		return fmt.Errorf("validate fleet config: %w", err)
+		return err
 	}
 
 	c := console.NewConsole(fleet)
@@ -125,7 +122,7 @@ func startConsole(params *Params) error {
 }
 
 func resolveParams(cmd *cli.Command) (*Params, error) {
-	params, err := loadParams()
+	params, err := common.LoadParams[Params]()
 	if err != nil {
 		return nil, err
 	}
@@ -138,22 +135,9 @@ func resolveParams(cmd *cli.Command) (*Params, error) {
 		return nil, fmt.Errorf("fleet config path is required; set -f or FLEETGLANCE_CONFIG_PATH")
 	}
 
-	if err := validator.New().Struct(params); err != nil {
+	if err := common.ValidateStruct(params); err != nil {
 		return nil, fmt.Errorf("validate params: %w", err)
 	}
 
 	return params, nil
-}
-
-func loadParams() (*Params, error) {
-	// Optional local development file.
-	// Missing .env should not fail the service.
-	_ = godotenv.Load(".env")
-
-	params, err := env.ParseAs[Params]()
-	if err != nil {
-		return nil, fmt.Errorf("parse env: %w", err)
-	}
-
-	return &params, nil
 }

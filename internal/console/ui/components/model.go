@@ -1,7 +1,7 @@
 package components
 
 import (
-	"fleetglance/internal/protocol"
+	"fleetglance/internal/common"
 	"time"
 )
 
@@ -30,6 +30,6 @@ type Summary struct {
 
 type Ship struct {
 	Name      string
-	Telemetry *protocol.Telemetry
+	Telemetry *common.Telemetry
 	Status    Status
 }

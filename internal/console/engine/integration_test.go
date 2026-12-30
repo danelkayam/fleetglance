@@ -148,7 +148,7 @@ func newAgent(t *testing.T, handler http.HandlerFunc) string {
 func writeTelemetry(t *testing.T, w http.ResponseWriter, uptime int64) {
 	t.Helper()
 	body, err := json.Marshal(common.Response[common.Telemetry]{
-		Data: &common.Telemetry{AgentVersion: "test-agent", UptimeSeconds: uptime},
+		Data: &common.Telemetry{AgentVersion: "test-agent", Uptime: &common.Uptime{Seconds: uptime}},
 	})
 	if err != nil {
 		t.Errorf("marshal telemetry: %v", err)
@@ -271,7 +271,7 @@ func requireTelemetry(t *testing.T, events <-chan engine.Event, ship string, upt
 	if !event.Status().Healthy() {
 		t.Fatalf("partial telemetry should be healthy, got %+v", event.Status())
 	}
-	if data := event.Telemetry; data.AgentVersion != "test-agent" || data.UptimeSeconds != uptime {
+	if data := event.Telemetry; data.AgentVersion != "test-agent" || data.Uptime == nil || data.Uptime.Seconds != uptime {
 		t.Fatalf("expected test-agent uptime %d for %s, got %+v", uptime, ship, data)
 	}
 }

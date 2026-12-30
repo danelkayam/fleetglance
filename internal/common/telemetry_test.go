@@ -8,9 +8,9 @@ import (
 
 func TestTelemetryJSONShape(t *testing.T) {
 	telemetry := Telemetry{
-		AgentVersion:  "test-version",
-		Timestamp:     time.Date(2026, 5, 6, 12, 0, 0, 0, time.UTC),
-		UptimeSeconds: 123,
+		AgentVersion: "test-version",
+		Timestamp:    time.Date(2026, 5, 6, 12, 0, 0, 0, time.UTC),
+		Uptime:       &Uptime{Seconds: 0},
 		CPU: &CPU{
 			UsagePercent: 12.5,
 		},
@@ -33,8 +33,13 @@ func TestTelemetryJSONShape(t *testing.T) {
 	var body map[string]any
 	marshalToMap(t, telemetry, &body)
 
-	assertJSONKeys(t, body, "agent_version", "timestamp", "uptime_seconds", "cpu", "memory", "storage", "containers")
-	assertNoJSONKeys(t, body, "agentVersion", "uptimeSeconds")
+	assertJSONKeys(t, body, "agent_version", "timestamp", "uptime", "cpu", "memory", "storage", "containers")
+	assertNoJSONKeys(t, body, "agentVersion", "uptimeSeconds", "uptime_seconds")
+
+	uptime := jsonObject(t, body, "uptime")
+	if uptime["seconds"] != float64(0) {
+		t.Fatalf("expected zero seconds to be preserved, got %#v", uptime)
+	}
 
 	cpu := jsonObject(t, body, "cpu")
 	assertJSONKeys(t, cpu, "usage_percent")
@@ -53,19 +58,19 @@ func TestTelemetryJSONShape(t *testing.T) {
 
 func TestTelemetryNilSectionsSerializeAsNull(t *testing.T) {
 	telemetry := Telemetry{
-		AgentVersion:  "test-version",
-		Timestamp:     time.Date(2026, 5, 6, 12, 0, 0, 0, time.UTC),
-		UptimeSeconds: 123,
-		CPU:           nil,
-		Memory:        nil,
-		Storage:       nil,
-		Containers:    nil,
+		AgentVersion: "test-version",
+		Timestamp:    time.Date(2026, 5, 6, 12, 0, 0, 0, time.UTC),
+		Uptime:       nil,
+		CPU:          nil,
+		Memory:       nil,
+		Storage:      nil,
+		Containers:   nil,
 	}
 
 	var body map[string]any
 	marshalToMap(t, telemetry, &body)
 
-	for _, key := range []string{"cpu", "memory", "storage", "containers"} {
+	for _, key := range []string{"uptime", "cpu", "memory", "storage", "containers"} {
 		if _, ok := body[key]; !ok {
 			t.Fatalf("expected key %q in %#v", key, body)
 		}

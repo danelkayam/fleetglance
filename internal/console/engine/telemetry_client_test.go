@@ -18,9 +18,9 @@ import (
 
 func TestClientGetTelemetrySuccess(t *testing.T) {
 	wantTelemetry := common.Telemetry{
-		AgentVersion:  "test-version",
-		Timestamp:     time.Date(2026, 5, 6, 12, 0, 0, 0, time.UTC),
-		UptimeSeconds: 123,
+		AgentVersion: "test-version",
+		Timestamp:    time.Date(2026, 5, 6, 12, 0, 0, 0, time.UTC),
+		Uptime:       &common.Uptime{Seconds: 123},
 		CPU: &common.CPU{
 			UsagePercent: 12.5,
 		},
@@ -72,11 +72,30 @@ func TestClientGetTelemetrySuccess(t *testing.T) {
 	if !got.Timestamp.Equal(wantTelemetry.Timestamp) {
 		t.Fatalf("expected timestamp %s, got %s", wantTelemetry.Timestamp, got.Timestamp)
 	}
+	if got.Uptime == nil || got.Uptime.Seconds != wantTelemetry.Uptime.Seconds {
+		t.Fatalf("expected uptime %+v, got %+v", wantTelemetry.Uptime, got.Uptime)
+	}
 	if got.CPU == nil || got.CPU.UsagePercent != wantTelemetry.CPU.UsagePercent {
 		t.Fatalf("expected cpu telemetry %#v, got %#v", wantTelemetry.CPU, got.CPU)
 	}
 	if status := (Event{Telemetry: got}).Status(); !status.Online || status.Health != HealthOK {
 		t.Fatalf("successful poll status = %+v", status)
+	}
+}
+
+func TestClientUnavailableUptimeKeepsPollHealthy(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"data":{"uptime":null,"cpu":{"usage_percent":12.5}}}`))
+	}))
+	defer server.Close()
+
+	data, err := NewClient(time.Second).Get(t.Context(), server.URL)
+	event := Event{Telemetry: data, Error: err}
+	if !event.Status().Healthy() {
+		t.Fatalf("expected a healthy poll with unavailable uptime, got %+v", event)
+	}
+	if data.Uptime != nil || data.CPU == nil || data.CPU.UsagePercent != 12.5 {
+		t.Fatalf("expected nil uptime and preserved CPU usage, got %+v", data)
 	}
 }
 

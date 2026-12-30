@@ -76,20 +76,17 @@ func TestTelemetrySuccess(t *testing.T) {
 		t.Fatalf("expected top-level data object, got %#v", body["data"])
 	}
 
-	assertKeys(t, data, "agent_version", "timestamp", "uptime_seconds", "cpu", "memory", "storage", "containers")
+	assertKeys(t, data, "agent_version", "timestamp", "uptime", "cpu", "memory", "storage", "containers")
 
 	if _, ok := data["agentVersion"]; ok {
 		t.Fatal("expected agent_version to remain snake_case")
-	}
-	if _, ok := data["uptimeSeconds"]; ok {
-		t.Fatal("expected uptime_seconds to remain snake_case")
 	}
 
 	if data["agent_version"] != "test-version" {
 		t.Fatalf("expected agent_version %q, got %#v", "test-version", data["agent_version"])
 	}
-	if data["uptime_seconds"] != float64(123) {
-		t.Fatalf("expected uptime_seconds 123, got %#v", data["uptime_seconds"])
+	if uptime := objectField(t, data, "uptime"); uptime["seconds"] != float64(123) {
+		t.Fatalf("expected 123 seconds of uptime, got %#v", uptime)
 	}
 	if _, err := time.Parse(time.RFC3339Nano, data["timestamp"].(string)); err != nil {
 		t.Fatalf("expected parseable timestamp, got %q: %v", data["timestamp"], err)
@@ -162,6 +159,7 @@ func TestTelemetryRequestContext(t *testing.T) {
 
 func TestTelemetryPartialSections(t *testing.T) {
 	telemetry := testTelemetry()
+	telemetry.Uptime = nil
 	telemetry.Memory = nil
 	telemetry.Containers = nil
 
@@ -186,23 +184,16 @@ func TestTelemetryPartialSections(t *testing.T) {
 	}
 
 	data := objectField(t, body, "data")
-	if body["error"] != nil || data["uptime_seconds"] != float64(123) {
-		t.Fatalf("expected partial telemetry with uptime and no error, got %#v", body)
+	if body["error"] != nil {
+		t.Fatalf("expected partial telemetry without an error, got %#v", body)
 	}
 	if objectField(t, data, "cpu")["usage_percent"] != 12.5 || objectField(t, data, "storage")["total_bytes"] != float64(8192) {
 		t.Fatalf("expected CPU and storage to be preserved, got %#v", data)
 	}
-	if _, ok := data["memory"]; !ok {
-		t.Fatal("expected memory field to be present")
-	}
-	if data["memory"] != nil {
-		t.Fatalf("expected memory to serialize as null, got %#v", data["memory"])
-	}
-	if _, ok := data["containers"]; !ok {
-		t.Fatal("expected containers field to be present")
-	}
-	if data["containers"] != nil {
-		t.Fatalf("expected containers to serialize as null, got %#v", data["containers"])
+	for _, key := range []string{"uptime", "memory", "containers"} {
+		if value, ok := data[key]; !ok || value != nil {
+			t.Fatalf("expected %s to be present and null, got %#v", key, data)
+		}
 	}
 }
 
@@ -340,9 +331,9 @@ func TestStrictRouting(t *testing.T) {
 
 func testTelemetry() *common.Telemetry {
 	return &common.Telemetry{
-		AgentVersion:  "test-version",
-		Timestamp:     time.Date(2026, 5, 6, 12, 0, 0, 123456789, time.UTC),
-		UptimeSeconds: 123,
+		AgentVersion: "test-version",
+		Timestamp:    time.Date(2026, 5, 6, 12, 0, 0, 123456789, time.UTC),
+		Uptime:       &common.Uptime{Seconds: 123},
 		CPU: &common.CPU{
 			UsagePercent: 12.5,
 		},

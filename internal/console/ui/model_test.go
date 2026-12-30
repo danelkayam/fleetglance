@@ -60,11 +60,11 @@ func TestTelemetryEventMarksShipOnline(t *testing.T) {
 	model = updateModel(t, model, TelemetryEventMsg(engine.Event{
 		ShipName: "donnager",
 		Telemetry: &common.Telemetry{
-			UptimeSeconds: 5 * 24 * 60 * 60,
-			CPU:           &common.CPU{UsagePercent: 2.1},
-			Memory:        &common.Memory{UsagePercent: 23.4},
-			Storage:       &common.Storage{UsagePercent: 52.8},
-			Containers:    &common.Containers{Running: 4, Total: 5},
+			Uptime:     &common.Uptime{Seconds: 5 * 24 * 60 * 60},
+			CPU:        &common.CPU{UsagePercent: 2.1},
+			Memory:     &common.Memory{UsagePercent: 23.4},
+			Storage:    &common.Storage{UsagePercent: 52.8},
+			Containers: &common.Containers{Running: 4, Total: 5},
 		},
 	}))
 

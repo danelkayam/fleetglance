@@ -129,8 +129,8 @@ func renderStatusRow(ship Ship, width int) string {
 
 func renderUptimeRow(ship Ship, width int) string {
 	value := DimValueStyle.Render("--")
-	if ship.Telemetry != nil {
-		value = ValueStyle.Render(FormatUptime(ship.Telemetry.UptimeSeconds))
+	if ship.Telemetry != nil && ship.Telemetry.Uptime != nil {
+		value = ValueStyle.Render(FormatUptime(ship.Telemetry.Uptime.Seconds))
 	}
 
 	return Row{

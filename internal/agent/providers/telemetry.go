@@ -25,12 +25,12 @@ func New() TelemetryProvider {
 // GetTelemetry returns the current agent telemetry.
 func (p *provider) GetTelemetry(ctx context.Context) (*common.Telemetry, error) {
 	return &common.Telemetry{
-		AgentVersion:  fmt.Sprintf("%s-%s", version.Version, version.Commit),
-		Timestamp:     time.Now(),
-		UptimeSeconds: p.getUptimeSeconds(),
-		CPU:           p.getCPU(),
-		Memory:        p.getMemory(),
-		Storage:       p.getStorage(),
-		Containers:    p.getContainers(ctx),
+		AgentVersion: fmt.Sprintf("%s-%s", version.Version, version.Commit),
+		Timestamp:    time.Now(),
+		Uptime:       p.getUptime(),
+		CPU:          p.getCPU(),
+		Memory:       p.getMemory(),
+		Storage:      p.getStorage(),
+		Containers:   p.getContainers(ctx),
 	}, nil
 }

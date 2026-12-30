@@ -64,16 +64,43 @@ func TestEightShipScreenAtMinimumSize(t *testing.T) {
 	}
 }
 
+func TestPaneUptime(t *testing.T) {
+	for _, tt := range []struct {
+		name      string
+		telemetry *common.Telemetry
+		want      string
+	}{
+		{"no telemetry", nil, "--"},
+		{"unavailable uptime", &common.Telemetry{}, "--"},
+		{"zero seconds", &common.Telemetry{Uptime: &common.Uptime{Seconds: 0}}, "0m"},
+		{"one second", &common.Telemetry{Uptime: &common.Uptime{Seconds: 1}}, "0m"},
+		{"one minute", &common.Telemetry{Uptime: &common.Uptime{Seconds: 60}}, "1m"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			pane := Pane{
+				Ship:    Ship{Name: "ship-a", Telemetry: tt.telemetry},
+				Width:   27,
+				Height:  9,
+				Compact: true,
+			}.Render()
+			text := strings.Join(strings.Fields(stripANSI(pane)), " ")
+			if !strings.Contains(text, "UPTIME "+tt.want+" ") {
+				t.Fatalf("expected UPTIME %s in pane:\n%s", tt.want, stripANSI(pane))
+			}
+		})
+	}
+}
+
 func TestConstrainedCompactPaneShowsAllSummaryRows(t *testing.T) {
 	pane := Pane{
 		Ship: Ship{
 			Name: "ship-a",
 			Telemetry: &common.Telemetry{
-				UptimeSeconds: 90,
-				CPU:           &common.CPU{UsagePercent: 50},
-				Memory:        &common.Memory{UsagePercent: 50},
-				Storage:       &common.Storage{UsagePercent: 50},
-				Containers:    &common.Containers{Running: 1, Total: 2},
+				Uptime:     &common.Uptime{Seconds: 90},
+				CPU:        &common.CPU{UsagePercent: 50},
+				Memory:     &common.Memory{UsagePercent: 50},
+				Storage:    &common.Storage{UsagePercent: 50},
+				Containers: &common.Containers{Running: 1, Total: 2},
 			},
 			Status: engine.PollStatus{Online: true, Health: engine.HealthOK},
 		},

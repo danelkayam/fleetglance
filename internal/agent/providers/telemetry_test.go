@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fleetglance/internal/agent/providers"
 	"fleetglance/internal/agent/routers"
-	"fleetglance/internal/console/engine"
 	"fleetglance/internal/common"
+	"fleetglance/internal/console/engine"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -159,8 +159,11 @@ func waitForDockerCancellation(t *testing.T, canceled <-chan struct{}) {
 
 func assertPartialTelemetry(t *testing.T, data *common.Telemetry) {
 	t.Helper()
-	if data == nil || data.CPU == nil || data.Memory == nil || data.Storage == nil || data.UptimeSeconds <= 0 {
+	if data == nil || data.CPU == nil || data.Memory == nil || data.Storage == nil || data.Uptime == nil {
 		t.Fatalf("expected host telemetry to be preserved, got %+v", data)
+	}
+	if data.Uptime.Seconds < 0 {
+		t.Fatalf("expected non-negative uptime, got %d", data.Uptime.Seconds)
 	}
 	if data.Containers != nil {
 		t.Fatalf("expected nil containers, got %+v", data.Containers)

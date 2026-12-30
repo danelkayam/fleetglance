@@ -5,13 +5,17 @@ import (
 )
 
 type Telemetry struct {
-	AgentVersion  string      `json:"agent_version"`
-	Timestamp     time.Time   `json:"timestamp"`
-	UptimeSeconds int64       `json:"uptime_seconds"`
-	CPU           *CPU        `json:"cpu"`
-	Memory        *Memory     `json:"memory"`
-	Storage       *Storage    `json:"storage"`
-	Containers    *Containers `json:"containers"`
+	AgentVersion string      `json:"agent_version"`
+	Timestamp    time.Time   `json:"timestamp"`
+	Uptime       *Uptime     `json:"uptime"`
+	CPU          *CPU        `json:"cpu"`
+	Memory       *Memory     `json:"memory"`
+	Storage      *Storage    `json:"storage"`
+	Containers   *Containers `json:"containers"`
+}
+
+type Uptime struct {
+	Seconds int64 `json:"seconds"`
 }
 
 type CPU struct {

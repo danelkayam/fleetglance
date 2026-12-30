@@ -90,6 +90,9 @@ func TestEngineRecoversAfterHTTPError(t *testing.T) {
 		!strings.Contains(event.Error.Error(), "503") {
 		t.Fatalf("expected a 503 error for alpha without telemetry, got %+v", event)
 	}
+	if status := event.Status(); !status.Online || status.Health != engine.HealthError || status.Healthy() {
+		t.Fatalf("503 status = %+v, want ONLINE/ERROR", status)
+	}
 	requireTelemetry(t, events, "alpha", 2)
 }
 
@@ -264,6 +267,9 @@ func requireTelemetry(t *testing.T, events <-chan engine.Event, ship string, upt
 	event := await(t, events, "telemetry from "+ship)
 	if event.ShipName != ship || event.Error != nil || event.Telemetry == nil {
 		t.Fatalf("expected telemetry for %s, got %+v", ship, event)
+	}
+	if !event.Status().Healthy() {
+		t.Fatalf("partial telemetry should be healthy, got %+v", event.Status())
 	}
 	if data := event.Telemetry; data.AgentVersion != "test-agent" || data.UptimeSeconds != uptime {
 		t.Fatalf("expected test-agent uptime %d for %s, got %+v", uptime, ship, data)

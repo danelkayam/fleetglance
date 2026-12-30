@@ -12,7 +12,7 @@ func TestRenderIsSingleLine(t *testing.T) {
 	topBar := TopBar{
 		Width: 80,
 		Summary: Summary{
-			OnlineShips:       1,
+			HealthyShips:      1,
 			TotalShips:        2,
 			RunningContainers: 3,
 			TotalContainers:   4,
@@ -22,6 +22,9 @@ func TestRenderIsSingleLine(t *testing.T) {
 
 	if height := lipgloss.Height(topBar); height != 1 {
 		t.Fatalf("top bar height = %d, want 1", height)
+	}
+	if !strings.Contains(topBar, "1/2 SHIPS") || !strings.Contains(topBar, "3/4 CONTAINERS") {
+		t.Fatalf("missing healthy ship or container counts: %q", topBar)
 	}
 	if strings.Contains(topBar, "CONSOLE") {
 		t.Fatalf("top bar should not include subtitle; got %q", topBar)

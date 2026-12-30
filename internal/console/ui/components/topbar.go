@@ -25,7 +25,7 @@ func (t TopBar) Render() string {
 		Foreground(lipgloss.Color(ColorContainers)))
 
 	parts := []string{
-		fmt.Sprintf("%s %s SHIPS", shipsIcon, FormatContainers(t.Summary.OnlineShips, t.Summary.TotalShips)),
+		fmt.Sprintf("%s %d/%d SHIPS", shipsIcon, t.Summary.HealthyShips, t.Summary.TotalShips),
 		fmt.Sprintf("%s %s CONTAINERS", containersIcon, FormatContainers(t.Summary.RunningContainers, t.Summary.TotalContainers)),
 		t.Now.Format("03:04 PM"),
 		t.Now.Format("2006-01-02"),

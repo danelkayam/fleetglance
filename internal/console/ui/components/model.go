@@ -2,15 +2,8 @@ package components
 
 import (
 	"fleetglance/internal/common"
+	"fleetglance/internal/console/engine"
 	"time"
-)
-
-type Status int
-
-const (
-	StatusPending Status = iota
-	StatusOnline
-	StatusFailed
 )
 
 type Model struct {
@@ -22,7 +15,7 @@ type Model struct {
 }
 
 type Summary struct {
-	OnlineShips       int
+	HealthyShips      int
 	TotalShips        int
 	RunningContainers int
 	TotalContainers   int
@@ -31,5 +24,5 @@ type Summary struct {
 type Ship struct {
 	Name      string
 	Telemetry *common.Telemetry
-	Status    Status
+	Status    engine.PollStatus
 }

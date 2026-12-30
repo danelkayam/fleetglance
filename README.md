@@ -19,13 +19,29 @@ Fleetglance is early-stage software. Expect breaking changes, incomplete documen
 - Simple YAML configuration
 - Designed for a dedicated Linux display
 
+## Reading the console
+
+The ship header shows whether the agent's HTTP endpoint responded. The **STATUS** row shows whether the console retrieved telemetry. Both reflect the last completed poll.
+
+| Header | STATUS | Meaning |
+|---|---|---|
+| PENDING | `--` | Waiting for the first poll to finish. |
+| ONLINE | OK | Telemetry received. Individual metrics such as Docker containers can still be unavailable. |
+| ONLINE | ERROR | The endpoint returned a non-200 status (including a redirect), invalid JSON, an error envelope, or no telemetry data. |
+| ONLINE | TIMEOUT | The response started, but reading the body timed out. |
+| OFFLINE | TIMEOUT | The request timed out before a response arrived, including during DNS lookup. |
+| OFFLINE | DNS | The console could not resolve the hostname. |
+| OFFLINE | ERROR | No HTTP response arrived for another reason, such as a refused connection. |
+
+**OFFLINE** does not necessarily mean the machine is powered off. The top bar counts **healthy ships / configured ships**. Only `ONLINE` ships with `OK` count as healthy. For example, one ship returning HTTP 503 leaves the count at `7/8 SHIPS` when the other seven are healthy.
+
 ## Current limitations
 
 - Supports up to 8 ships in the current console layout.
 - Designed for local/self-hosted networks.
 - No authentication or TLS handling is provided by Fleetglance itself.
 - Custom themes and color palettes are not supported yet.
-- Minimum supported terminal size is **80×24**. At this size, the layout can look cramped and some labels or telemetry values may be cut off.
+- Minimum supported terminal size is **80×24**. At this size, ship names or metric values may be shortened. The console keeps reachability and STATUS labels visible by hiding the status icon when space is tight.
 
 ## Architecture
 

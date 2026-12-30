@@ -1,13 +1,19 @@
 package ui
 
 import (
+	"context"
 	"errors"
+	"fleetglance/internal/common"
 	"fleetglance/internal/console/config"
 	"fleetglance/internal/console/engine"
-	"fleetglance/internal/common"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -29,8 +35,8 @@ func TestNewModelIncludesConfiguredShipsSorted(t *testing.T) {
 	}
 
 	summary := model.summary()
-	if summary.onlineShips != 0 || summary.totalShips != 3 {
-		t.Fatalf("summary ships = %d/%d, want 0/3", summary.onlineShips, summary.totalShips)
+	if summary.healthyShips != 0 || summary.totalShips != 3 {
+		t.Fatalf("summary ships = %d/%d, want 0/3", summary.healthyShips, summary.totalShips)
 	}
 }
 
@@ -43,13 +49,9 @@ func TestNewModelDoesNotTruncateShips(t *testing.T) {
 }
 
 func TestPendingShipStatus(t *testing.T) {
-	ship := shipState{}
-
-	if got := ship.statusLabel(); got != "PENDING" {
-		t.Fatalf("status label = %q, want %q", got, "PENDING")
-	}
-	if got := ship.statusValue(); got != "--" {
-		t.Fatalf("status value = %q, want %q", got, "--")
+	ship := newTestModel().ships["donnager"]
+	if ship.status.Online || ship.status.Health != engine.HealthPending {
+		t.Fatalf("initial status = %+v, want pending", ship.status)
 	}
 }
 
@@ -67,23 +69,20 @@ func TestTelemetryEventMarksShipOnline(t *testing.T) {
 	}))
 
 	ship := model.ships["donnager"]
-	if !ship.online() {
-		t.Fatal("ship should be online")
-	}
-	if got := ship.statusValue(); got != "OK" {
-		t.Fatalf("status value = %q, want %q", got, "OK")
+	if !ship.status.Online || ship.status.Health != engine.HealthOK {
+		t.Fatalf("status = %+v, want online and healthy", ship.status)
 	}
 
 	summary := model.summary()
-	if summary.onlineShips != 1 || summary.totalShips != 2 {
-		t.Fatalf("summary ships = %d/%d, want 1/2", summary.onlineShips, summary.totalShips)
+	if summary.healthyShips != 1 || summary.totalShips != 2 {
+		t.Fatalf("summary ships = %d/%d, want 1/2", summary.healthyShips, summary.totalShips)
 	}
 	if summary.runningContainers != 4 || summary.totalContainers != 5 {
 		t.Fatalf("summary containers = %d/%d, want 4/5", summary.runningContainers, summary.totalContainers)
 	}
 }
 
-func TestErrorEventMarksShipFailed(t *testing.T) {
+func TestTransportErrorMarksShipOffline(t *testing.T) {
 	model := newTestModel()
 	model = updateModel(t, model, TelemetryEventMsg(engine.Event{
 		ShipName:  "donnager",
@@ -95,16 +94,13 @@ func TestErrorEventMarksShipFailed(t *testing.T) {
 	}))
 
 	ship := model.ships["donnager"]
-	if ship.online() {
-		t.Fatal("ship should be failed")
-	}
-	if got := ship.statusLabel(); got != "FAILED" {
-		t.Fatalf("status label = %q, want %q", got, "FAILED")
+	if ship.status.Online || ship.status.Health != engine.HealthError || ship.telemetry != nil {
+		t.Fatalf("got %+v, want offline error with no telemetry", ship)
 	}
 
 	summary := model.summary()
-	if summary.onlineShips != 0 || summary.runningContainers != 0 || summary.totalContainers != 0 {
-		t.Fatalf("summary = %+v, want no online ships or containers", summary)
+	if summary.healthyShips != 0 || summary.runningContainers != 0 || summary.totalContainers != 0 {
+		t.Fatalf("summary = %+v, want no healthy ships or containers", summary)
 	}
 }
 
@@ -116,12 +112,99 @@ func TestNilTelemetrySectionsRenderWithoutPanic(t *testing.T) {
 	}))
 
 	view := model.View().Content
+	if !strings.Contains(view, "1/2 SHIPS") {
+		t.Fatalf("partial telemetry should count as healthy: %q", view)
+	}
 	if !strings.Contains(view, "--") {
 		t.Fatalf("view should include missing metric placeholders; got %q", view)
 	}
 	if !strings.Contains(view, "--/--") {
 		t.Fatalf("view should include missing containers placeholder; got %q", view)
 	}
+}
+
+func TestShipStatusTransitions(t *testing.T) {
+	model := NewModel(testFleetWithShips(1))
+	healthy := &common.Telemetry{Containers: &common.Containers{Running: 3, Total: 4}}
+	for _, tt := range []struct {
+		name       string
+		data       *common.Telemetry
+		err        error
+		header     string
+		value      string
+		ships      string
+		containers string
+	}{
+		{"success", healthy, nil, "ONLINE", "OK", "1/1", "3/4"},
+		{"bad response", nil, agentEnvelopeError(t), "ONLINE", "ERROR", "0/1", "0/0"},
+		{"timeout", nil, context.DeadlineExceeded, "OFFLINE", "TIMEOUT", "0/1", "0/0"},
+		{"DNS", nil, &net.DNSError{Name: "private-host"}, "OFFLINE", "DNS", "0/1", "0/0"},
+		{"transport failure", nil, errors.New("private-host: refused"), "OFFLINE", "ERROR", "0/1", "0/0"},
+		{"partial recovery", &common.Telemetry{CPU: &common.CPU{}}, nil, "ONLINE", "OK", "1/1", "0/0"},
+		{"full recovery", healthy, nil, "ONLINE", "OK", "1/1", "3/4"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			model = updateModel(t, model, TelemetryEventMsg{
+				ShipName: "shipa", Telemetry: tt.data, Error: tt.err,
+			})
+			// Clock updates between completed polls must preserve the last result.
+			model = updateModel(t, model, tickMsg{now: model.now.Add(time.Second)})
+			view := model.View().Content
+			for _, want := range []string{tt.header, tt.value, tt.ships + " SHIPS", tt.containers + " CONTAINERS"} {
+				if !strings.Contains(view, want) {
+					t.Fatalf("missing %q in view:\n%s", want, view)
+				}
+			}
+			for _, forbidden := range []string{"PENDING", "FAILED", "private-host", "secret", "http://", "refused"} {
+				if strings.Contains(view, forbidden) {
+					t.Fatalf("unexpected %q in view:\n%s", forbidden, view)
+				}
+			}
+		})
+	}
+}
+
+func TestHealthyCountUsesConfiguredShips(t *testing.T) {
+	model := NewModel(testFleetWithShips(8))
+	partial := &common.Telemetry{CPU: &common.CPU{UsagePercent: 10}}
+	agentErr := agentEnvelopeError(t)
+	check := func(want int) {
+		t.Helper()
+		summary := model.summary()
+		if summary.healthyShips != want || summary.totalShips != 8 {
+			t.Fatalf("got %d/%d healthy ships, want %d/8", summary.healthyShips, summary.totalShips, want)
+		}
+		if view := model.View().Content; !strings.Contains(view, fmt.Sprintf("%d/8 SHIPS", want)) {
+			t.Fatalf("expected %d/8 healthy ships in view:\n%s", want, view)
+		}
+	}
+	check(0)
+	for _, name := range model.shipNames[:7] {
+		model = updateModel(t, model, TelemetryEventMsg{ShipName: name, Telemetry: partial})
+	}
+	check(7) // One pending.
+	model = updateModel(t, model, TelemetryEventMsg{ShipName: "shiph", Telemetry: partial})
+	check(8)
+	model = updateModel(t, model, TelemetryEventMsg{ShipName: "shiph", Error: agentErr})
+	check(7) // Online with an error.
+	model = updateModel(t, model, TelemetryEventMsg{ShipName: "shiph", Error: context.DeadlineExceeded})
+	check(7) // Offline.
+	model = updateModel(t, model, TelemetryEventMsg{ShipName: "shipg", Error: agentErr})
+	model = updateModel(t, model, TelemetryEventMsg{ShipName: "unconfigured", Telemetry: partial})
+	check(6)
+}
+
+func agentEnvelopeError(t *testing.T) error {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"data":null,"error":{"message":"http://user:secret@private-host"}}`))
+	}))
+	defer server.Close()
+	_, err := engine.NewClient(time.Second).Get(t.Context(), server.URL)
+	if err == nil {
+		t.Fatal("expected an agent error")
+	}
+	return err
 }
 
 func TestPendingShipsRenderPendingStatus(t *testing.T) {

@@ -33,11 +33,12 @@ func (p Pane) Render() string {
 		lines = lines[:contentHeight]
 	}
 
+	// Rows reserve the right padding so a long status can use that cell.
 	return PanelStyle.
 		Width(p.Width).
 		Height(p.Height).
 		MaxHeight(max(p.Height, 1)).
-		Padding(paddingY, panePaddingX).
+		Padding(paddingY, 0, paddingY, panePaddingX).
 		BorderForeground(lipgloss.Color(accent)).
 		Render(lipgloss.JoinVertical(lipgloss.Left, lines...))
 }
@@ -99,18 +100,29 @@ func renderHeader(ship Ship, width int, accent string) string {
 		Foreground(lipgloss.Color(accent)).
 		Bold(true).
 		Render(ship.Name)
-	status := StatusStyle(ship.Status).Render(StatusLabel(ship.Status))
+	status := renderReachability(ship.Status)
 
 	left := icon + " " + name
 	return HeaderStyle.Width(width).Render(joinLeftRight(left, status, width))
 }
 
 func renderStatusRow(ship Ship, width int) string {
+	const label = "STATUS"
+	value := renderHealth(ship.Status.Health)
+	// At 80x24 the narrowest panes have 13 content cells. Drop the icon
+	// first, then use the right padding if the full label needs another cell.
+	minWidth := len(label) + 1 + lipgloss.Width(value)
+	if width < IconColWidth+1+minWidth {
+		if width < minWidth {
+			width += panePaddingX
+		}
+		return joinLeftRight(LabelStyle.Render(label), value, width)
+	}
 	return Row{
 		Kind:  RowKindValue,
 		Icon:  Icons.Status,
-		Label: "STATUS",
-		Value: StatusStyle(ship.Status).Render(StatusValue(ship.Status)),
+		Label: label,
+		Value: value,
 		Width: width,
 	}.Render()
 }

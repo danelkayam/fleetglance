@@ -17,10 +17,30 @@ type Client struct {
 	httpClient *http.Client
 }
 
+// responseError marks a failed poll that received an HTTP response.
+type responseError struct {
+	error
+}
+
+func (e *responseError) Unwrap() error { return e.error }
+
+// Only the configured endpoint's response matters. The HTTP client parses
+// Location before CheckRedirect and discards the response on a malformed URL.
+type telemetryTransport struct{}
+
+func (telemetryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	res, err := http.DefaultTransport.RoundTrip(req)
+	if res != nil && res.StatusCode >= 300 && res.StatusCode < 400 {
+		res.Header.Del("Location")
+	}
+	return res, err
+}
+
 func NewClient(timeout time.Duration) *Client {
 	return &Client{
 		httpClient: &http.Client{
-			Timeout: timeout,
+			Timeout:   timeout,
+			Transport: telemetryTransport{},
 		},
 	}
 }
@@ -43,6 +63,14 @@ func (c *Client) Get(ctx context.Context, shipUrl string) (*common.Telemetry, er
 		_ = res.Body.Close()
 	}()
 
+	data, err := decodeTelemetry(res)
+	if err != nil {
+		return nil, &responseError{err}
+	}
+	return data, nil
+}
+
+func decodeTelemetry(res *http.Response) (*common.Telemetry, error) {
 	if res.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("get telemetry: unexpected status %d", res.StatusCode)
 	}

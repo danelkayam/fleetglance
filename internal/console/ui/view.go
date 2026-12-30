@@ -18,9 +18,9 @@ func (m Model) componentModel() components.Model {
 	for _, name := range m.shipNames {
 		ship := m.ships[name]
 		ships = append(ships, components.Ship{
-			Name:      ship.name,
+			Name:      name,
 			Telemetry: ship.telemetry,
-			Status:    componentStatus(ship),
+			Status:    ship.status,
 		})
 	}
 
@@ -29,23 +29,11 @@ func (m Model) componentModel() components.Model {
 		Height: m.height,
 		Now:    m.now,
 		Summary: components.Summary{
-			OnlineShips:       summary.onlineShips,
+			HealthyShips:      summary.healthyShips,
 			TotalShips:        summary.totalShips,
 			RunningContainers: summary.runningContainers,
 			TotalContainers:   summary.totalContainers,
 		},
 		Ships: ships,
 	}
-}
-
-func componentStatus(ship shipState) components.Status {
-	if !ship.seen {
-		return components.StatusPending
-	}
-
-	if ship.online() {
-		return components.StatusOnline
-	}
-
-	return components.StatusFailed
 }

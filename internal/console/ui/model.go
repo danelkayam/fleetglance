@@ -1,9 +1,9 @@
 package ui
 
 import (
+	"fleetglance/internal/common"
 	"fleetglance/internal/console/config"
 	"fleetglance/internal/console/engine"
-	"fleetglance/internal/common"
 	"sort"
 	"time"
 
@@ -20,14 +20,12 @@ type Model struct {
 }
 
 type shipState struct {
-	name      string
 	telemetry *common.Telemetry
-	err       error
-	seen      bool
+	status    engine.PollStatus
 }
 
 type fleetSummary struct {
-	onlineShips       int
+	healthyShips      int
 	totalShips        int
 	runningContainers int
 	totalContainers   int
@@ -45,7 +43,7 @@ func NewModel(fleet *config.Fleet) Model {
 
 	ships := make(map[string]shipState, len(names))
 	for _, name := range names {
-		ships[name] = shipState{name: name}
+		ships[name] = shipState{}
 	}
 
 	return Model{
@@ -83,15 +81,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m Model) applyEvent(event engine.Event) {
 	if _, ok := m.ships[event.ShipName]; !ok {
-		m.shipNames = append(m.shipNames, event.ShipName)
-		sort.Strings(m.shipNames)
+		return
 	}
 
 	m.ships[event.ShipName] = shipState{
-		name:      event.ShipName,
 		telemetry: event.Telemetry,
-		err:       event.Error,
-		seen:      true,
+		status:    event.Status(),
 	}
 }
 
@@ -100,11 +95,11 @@ func (m Model) summary() fleetSummary {
 
 	for _, name := range m.shipNames {
 		ship := m.ships[name]
-		if !ship.online() {
+		if !ship.status.Healthy() {
 			continue
 		}
 
-		summary.onlineShips++
+		summary.healthyShips++
 		if ship.telemetry != nil && ship.telemetry.Containers != nil {
 			summary.runningContainers += ship.telemetry.Containers.Running
 			summary.totalContainers += ship.telemetry.Containers.Total
@@ -112,34 +107,6 @@ func (m Model) summary() fleetSummary {
 	}
 
 	return summary
-}
-
-func (s shipState) online() bool {
-	return s.seen && s.err == nil && s.telemetry != nil
-}
-
-func (s shipState) statusLabel() string {
-	if !s.seen {
-		return "PENDING"
-	}
-
-	if s.online() {
-		return "ONLINE"
-	}
-
-	return "FAILED"
-}
-
-func (s shipState) statusValue() string {
-	if !s.seen {
-		return "--"
-	}
-
-	if s.online() {
-		return "OK"
-	}
-
-	return "FAILED"
 }
 
 func tick() tea.Cmd {

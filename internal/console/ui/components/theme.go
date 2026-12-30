@@ -1,6 +1,8 @@
 package components
 
 import (
+	"fleetglance/internal/console/engine"
+
 	"charm.land/lipgloss/v2"
 )
 
@@ -104,35 +106,27 @@ func ShipAccentByIndex(index int) string {
 	return shipAccentColors[index%len(shipAccentColors)]
 }
 
-func StatusLabel(status Status) string {
-	switch status {
-	case StatusOnline:
-		return "ONLINE"
-	case StatusFailed:
-		return "FAILED"
-	default:
-		return "PENDING"
+func renderReachability(status engine.PollStatus) string {
+	if status.Health == engine.HealthPending {
+		return MutedValueStyle.Render("PENDING")
 	}
+	if status.Online {
+		return OnlineStyle.Render("ONLINE")
+	}
+	return FailedStyle.Render("OFFLINE")
 }
 
-func StatusValue(status Status) string {
-	switch status {
-	case StatusOnline:
-		return "OK"
-	case StatusFailed:
-		return "FAILED"
+func renderHealth(health engine.Health) string {
+	switch health {
+	case engine.HealthPending:
+		return MutedValueStyle.Render("--")
+	case engine.HealthOK:
+		return OnlineStyle.Render("OK")
+	case engine.HealthTimeout:
+		return FailedStyle.Render("TIMEOUT")
+	case engine.HealthDNS:
+		return FailedStyle.Render("DNS")
 	default:
-		return "--"
-	}
-}
-
-func StatusStyle(status Status) lipgloss.Style {
-	switch status {
-	case StatusOnline:
-		return OnlineStyle
-	case StatusFailed:
-		return FailedStyle
-	default:
-		return MutedValueStyle
+		return FailedStyle.Render("ERROR")
 	}
 }

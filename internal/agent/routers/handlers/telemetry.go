@@ -23,6 +23,8 @@ func (h *TelemetryHandler) BindRoutes(router *gin.Engine) {
 }
 
 func (h *TelemetryHandler) GetTelemetry(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+
 	telemetry, err := h.provider.GetTelemetry(c.Request.Context())
 	if err != nil {
 		AbortWithError(c, err)

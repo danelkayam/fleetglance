@@ -68,12 +68,13 @@ default: build
 
 build: build-agent build-console
 
-build-release: \
-	build-agent-linux-amd64 \
-	build-agent-linux-arm64 \
-	build-console-linux-amd64 \
-	build-console-linux-arm64 \
-	package-release
+build-release: package-release
+
+package-release: \
+    build-agent-linux-amd64 \
+    build-agent-linux-arm64 \
+    build-console-linux-amd64 \
+    build-console-linux-arm64
 
 build-agent:
 	@echo "Building $(APP_NAME) agent..."

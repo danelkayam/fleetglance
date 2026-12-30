@@ -31,8 +31,12 @@ func NewAgent(params Params) *Agent {
 
 	return &Agent{
 		server: &http.Server{
-			Addr:    fmt.Sprintf(":%d", params.Port),
-			Handler: router,
+			Addr:              fmt.Sprintf(":%d", params.Port),
+			Handler:           router,
+			ReadHeaderTimeout: 5 * time.Second,
+			ReadTimeout:       5 * time.Second,
+			WriteTimeout:      5 * time.Second,
+			IdleTimeout:       30 * time.Second,
 		},
 	}
 }
@@ -44,7 +48,7 @@ func (a *Agent) Start() error {
 	}
 
 	log.Info().Str("addr", a.server.Addr).Msg("Starting agent...")
-	
+
 	err := a.server.ListenAndServe()
 	if errors.Is(err, http.ErrServerClosed) {
 		return nil

@@ -1,7 +1,9 @@
 package common
 
 import (
+	"errors"
 	"fmt"
+	"os"
 
 	"github.com/caarlos0/env/v11"
 	"github.com/joho/godotenv"
@@ -11,7 +13,11 @@ import (
 func LoadParams[P any]() (*P, error) {
 	// Optional local development file.
 	// Missing .env should not fail the service.
-	_ = godotenv.Load(".env")
+	if err := godotenv.Load(".env"); err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			return nil, errors.New("failed to load .env file")
+		}
+	}
 
 	params, err := env.ParseAs[P]()
 	if err != nil {

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -59,6 +60,72 @@ ships:
 
 	if !strings.Contains(err.Error(), "parse fleet config") {
 		t.Fatalf("expected parse error, got %q", err.Error())
+	}
+}
+
+func TestLoadFleetRejectsUnknownFieldsAndInvalidDocuments(t *testing.T) {
+	const valid = "version: 1\nships:\n  alpha:\n    url: http://alpha:9800\n"
+	for _, tt := range []struct {
+		name      string
+		data      string
+		wantErr   string
+		wantCause bool
+	}{
+		{"unknown fleet field", valid + "timeuot: 4s\n", "field timeuot not found", true},
+		{"unknown ship field", valid + "    label: backup\n", "field label not found", true},
+		{"two fleets", valid + "---\n" + valid, "multiple YAML documents", false},
+		{"empty second document", valid + "---\n", "multiple YAML documents", false},
+		{"malformed second document", valid + "---\nships: [broken\n", "yaml: line", true},
+		{"no document", "# comments only\n", "missing YAML document", true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "fleetglance.yaml")
+			if err := os.WriteFile(path, []byte(tt.data), 0o600); err != nil {
+				t.Fatalf("write config: %v", err)
+			}
+
+			fleet, err := LoadFleet(path)
+			if err == nil || fleet != nil {
+				t.Fatalf("expected a load error and no fleet, got fleet=%+v err=%v", fleet, err)
+			}
+			for _, want := range []string{"parse fleet config", path, tt.wantErr} {
+				if !strings.Contains(err.Error(), want) {
+					t.Fatalf("expected error containing %q, got %v", want, err)
+				}
+			}
+			if tt.wantCause && errors.Unwrap(err) == nil {
+				t.Fatalf("expected wrapped decoder error, got %v", err)
+			}
+		})
+	}
+}
+
+func TestLoadFleetAcceptsSingleDocumentWithComments(t *testing.T) {
+	const data = `# Fleet configuration
+---
+version: 1
+pull_interval: 7s # custom polling interval
+ships:
+  "rack one.local":
+    url: https://agent:9800
+  timeout: {url: http://backup:9800}
+...
+# End of fleet
+`
+	path := filepath.Join(t.TempDir(), "fleetglance.yaml")
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+
+	fleet, err := LoadFleet(path)
+	if err != nil {
+		t.Fatalf("load fleet: %v", err)
+	}
+	if fleet.PullInterval != 7*time.Second || fleet.Timeout != 2*time.Second {
+		t.Fatalf("unexpected durations: pull_interval=%v timeout=%v", fleet.PullInterval, fleet.Timeout)
+	}
+	if fleet.Ships["rack one.local"].URL != "https://agent:9800" || fleet.Ships["timeout"].URL != "http://backup:9800" {
+		t.Fatalf("unexpected ships: %+v", fleet.Ships)
 	}
 }
 

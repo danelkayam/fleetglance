@@ -42,13 +42,13 @@ func TestClientGetTelemetrySuccess(t *testing.T) {
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/telemetry" {
-			t.Fatalf("expected telemetry path, got %q", r.URL.Path)
+			t.Errorf("expected telemetry path, got %q", r.URL.Path)
 		}
 		if r.Method != http.MethodGet {
-			t.Fatalf("expected method %s, got %s", http.MethodGet, r.Method)
+			t.Errorf("expected method %s, got %s", http.MethodGet, r.Method)
 		}
 		if accept := r.Header.Get("Accept"); accept != "application/json" {
-			t.Fatalf("expected Accept application/json, got %q", accept)
+			t.Errorf("expected Accept application/json, got %q", accept)
 		}
 
 		w.Header().Set("Content-Type", "application/json")
@@ -56,7 +56,7 @@ func TestClientGetTelemetrySuccess(t *testing.T) {
 			Data:  &wantTelemetry,
 			Error: nil,
 		}); err != nil {
-			t.Fatalf("encode response: %v", err)
+			t.Errorf("encode response: %v", err)
 		}
 	}))
 	defer server.Close()
@@ -100,14 +100,15 @@ func TestClientUnavailableUptimeKeepsPollHealthy(t *testing.T) {
 }
 
 func TestClientGetTelemetryDoesNotDuplicateTelemetryPath(t *testing.T) {
-	var gotPath string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotPath = r.URL.Path
+		if r.URL.Path != "/api/telemetry" {
+			t.Errorf("expected existing telemetry path to be reused, got %q", r.URL.Path)
+		}
 		telemetry := common.Telemetry{AgentVersion: "test-version"}
 		if err := json.NewEncoder(w).Encode(common.Response[common.Telemetry]{
 			Data: &telemetry,
 		}); err != nil {
-			t.Fatalf("encode response: %v", err)
+			t.Errorf("encode response: %v", err)
 		}
 	}))
 	defer server.Close()
@@ -115,10 +116,6 @@ func TestClientGetTelemetryDoesNotDuplicateTelemetryPath(t *testing.T) {
 	_, err := NewClient(time.Second).Get(context.Background(), server.URL+"/api/telemetry")
 	if err != nil {
 		t.Fatalf("get telemetry: %v", err)
-	}
-
-	if gotPath != "/api/telemetry" {
-		t.Fatalf("expected existing telemetry path to be reused, got %q", gotPath)
 	}
 }
 
@@ -220,7 +217,7 @@ func TestClientGetTelemetryErrors(t *testing.T) {
 					},
 				})
 				if err != nil {
-					t.Fatalf("encode response: %v", err)
+					t.Errorf("encode response: %v", err)
 				}
 			},
 			wantErr: "telemetry response error: ship offline",
@@ -230,7 +227,7 @@ func TestClientGetTelemetryErrors(t *testing.T) {
 			handler: func(w http.ResponseWriter, _ *http.Request) {
 				err := json.NewEncoder(w).Encode(common.Response[common.Telemetry]{})
 				if err != nil {
-					t.Fatalf("encode response: %v", err)
+					t.Errorf("encode response: %v", err)
 				}
 			},
 			wantErr: "telemetry response missing data",

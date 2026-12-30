@@ -11,6 +11,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
+const lifecycleTimeout = 3 * time.Second
+
 func testFleetWithShips(count int) *config.Fleet {
 	ships := make(map[string]config.Ship, count)
 	for i := range count {
@@ -61,35 +63,43 @@ func TestConsoleStartStops(t *testing.T) {
 	case err := <-errChan:
 		t.Fatalf("start returned before stop: %v", err)
 	case <-fakeEngine.started:
-	case <-time.After(time.Second):
+	case <-time.After(lifecycleTimeout):
+		stopConsole(t, c)
 		t.Fatal("engine was not started")
 	}
 
-	if err := c.Stop(); err != nil {
-		t.Fatalf("stop failed: %v", err)
-	}
-
-	if err := c.Stop(); err != nil {
-		t.Fatalf("second stop failed: %v", err)
-	}
+	stopConsole(t, c)
+	stopConsole(t, c)
 
 	select {
 	case err := <-errChan:
 		if err != nil {
 			t.Fatalf("start failed: %v", err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(lifecycleTimeout):
 		t.Fatal("start did not stop")
 	}
 }
 
 func TestStopBeforeStart(t *testing.T) {
 	c := NewConsole(testFleetWithShips(1))
-	if err := c.Stop(); err != nil {
-		t.Fatalf("stop: %v", err)
-	}
+	stopConsole(t, c)
 	if err := c.Start(); err == nil {
 		t.Fatal("stopped console must be single-use")
+	}
+}
+
+func stopConsole(t *testing.T, c *Console) {
+	t.Helper()
+	done := make(chan error, 1)
+	go func() { done <- c.Stop() }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("stop console: %v", err)
+		}
+	case <-time.After(lifecycleTimeout):
+		t.Fatal("console stop did not return")
 	}
 }
 

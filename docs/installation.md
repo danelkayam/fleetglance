@@ -30,15 +30,25 @@ curl http://localhost:9800/api/telemetry
 
 ## Console installation
 
-Install the `fleetglance-console` binary on the machine that will run the display.
+On the display machine, run `uname -m` to check the architecture. Download the matching console archive or copy it from `dist/` after running `make build-release`. Run the commands for your architecture in the directory containing the archive.
 
-Recommended path:
+### Linux AMD64 (`x86_64`)
 
 ```sh
-sudo install -m 0755 fleetglance-console /usr/local/bin/fleetglance-console
+tar -xzf fleetglance-console_linux_amd64.tar.gz
+sudo install -m 0755 fleetglance-console_linux_amd64 /usr/local/bin/fleetglance-console
 ```
 
-Verify:
+### Linux ARM64 (`aarch64`)
+
+The ARM64 release requires a 64-bit OS. On a Raspberry Pi, use 64-bit Raspberry Pi OS.
+
+```sh
+tar -xzf fleetglance-console_linux_arm64.tar.gz
+sudo install -m 0755 fleetglance-console_linux_arm64 /usr/local/bin/fleetglance-console
+```
+
+### Verify the installation
 
 ```sh
 fleetglance-console --version

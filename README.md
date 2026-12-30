@@ -90,7 +90,7 @@ make lint
 make test
 ```
 
-Build locally:
+Local builds default to Linux AMD64. For 64-bit ARM Linux, use `make build GOARCH=arm64`.
 
 ```sh
 make build
@@ -102,7 +102,7 @@ Build binaries for installation:
 make build-release
 ```
 
-Output release binaries will be placed in `dist/`
+The `dist/` directory contains Linux AMD64 and ARM64 binaries and their archives. Follow the [console installation instructions](docs/installation.md#console-installation) for your architecture.
 
 ### Local Agent development & running
 
